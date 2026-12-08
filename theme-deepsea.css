@@ -1,0 +1,300 @@
+/* =====================================================================
+   深海螢光玻璃風（Deep Sea Atmosphere × Bioluminescence × Ocean Glassmorphism）
+   DESIGN.md 第六十節【可隨時還原】
+   - 疊在海底玻璃風（theme-glass.css）上面。每一條規則都限定在 body.theme-deepsea 底下，不改 style.css 的原始樣式。
+   - 還原：把 index.html 的 <body> 上的 theme-deepsea 拿掉（或移除這個 <link>），就回到第五十三節的玻璃風。
+   - 臨時比較：網址加 ?theme=glass 只關掉這一層；?theme=classic 兩層都關（都不存檔）。
+   - 只改背景氣氛、面板材質與按鈕；角色、怪物、棋盤方塊的美術與顏色都不變。
+   ===================================================================== */
+
+/* ---------- 0. 色票：深海背景 #071C2B／深海青 #103747／海洋玻璃 #174B59／青藍玻璃 #286C75
+              薄荷螢光 #65DCC2／水母青光 #75DFF2／柔和薄荷白 #B9E8D5／獎勵金色 #FFD477 ---------- */
+body.theme-glass.theme-deepsea {
+  --g-deep: rgba(16, 55, 71, 0.86);           /* 面板底：深海青，偏不透明（背景只隱約透出） */
+  --g-sea: rgba(23, 75, 89, 0.78);            /* 面板上半：海洋玻璃 */
+  --g-mint: #65dcc2;
+  --g-mint-soft: rgba(101, 220, 194, 0.5);
+  --g-hi: rgba(185, 232, 213, 0.42);          /* 上緣高光：柔和薄荷白 */
+  --g-edge: rgba(117, 223, 242, 0.3);         /* 細描邊：水母青光（低亮度） */
+  --ds-mint: #65dcc2;
+  --ds-jelly: #75dff2;
+  --ds-text: #b9e8d5;
+  --ds-gold: #ffd477;
+  --ds-hex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 84' preserveAspectRatio='none'%3E%3Cpolygon points='31,10 65,10 85,42 65,74 31,74 11,42' fill='%23000' stroke='%23000' stroke-width='20' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- 1. 頁面背景：深海氛圍（各章背景圖照舊，只整體壓暗、降低對比） ---------- */
+body.theme-deepsea > .page-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 28, 43, 0.4) 0%, rgba(7, 28, 43, 0.52) 55%, rgba(5, 18, 30, 0.64) 100%);
+}
+/* 水面光束、泡泡、遠方剪影：保留但更淡（深海與城堡原本就更淡的規則不變） */
+body.theme-deepsea:not([data-ch="4"]):not([data-ch="7"]):not([data-bg="throne"])::before { opacity: 0.5; }
+body.theme-deepsea:not([data-bg="throne"])::after { opacity: 0.6; }
+body.theme-deepsea .bg-swimmers { opacity: 0.75; }
+
+/* ---------- 2. 一般資訊面板：霧面玻璃、微弱邊緣光 ---------- */
+body.theme-deepsea .stat { color: #eafffa; }
+body.theme-deepsea .stat .label { color: var(--ds-text); }
+body.theme-deepsea .menu-heading { color: #dff7ef; }
+
+/* 章節卡片：深色霧面玻璃（各章背景圖照舊，透明度稍降，讓關卡徽章浮在上面） */
+body.theme-deepsea .chapter {
+  --chapter-bg-opacity: 0.5;
+  background:
+    radial-gradient(120% 60% at 10% 0%, rgba(185, 232, 213, 0.1), transparent 55%),
+    linear-gradient(160deg, rgba(23, 75, 89, 0.84), rgba(9, 32, 46, 0.92));
+  border: 1px solid rgba(117, 223, 242, 0.26);
+  box-shadow: inset 0 1px 0 rgba(185, 232, 213, 0.32), inset 0 -12px 24px rgba(3, 14, 24, 0.3), 0 6px 16px rgba(0, 8, 20, 0.4);
+}
+body.theme-deepsea .chapter-title { color: #eafffa; }
+
+/* ---------- 3. 中等發光：生物升級、圖鑑 ---------- */
+body.theme-deepsea .shop-item {
+  background:
+    radial-gradient(120% 60% at 10% 0%, rgba(185, 232, 213, 0.12), transparent 55%),
+    linear-gradient(165deg, rgba(40, 108, 117, 0.7), rgba(12, 42, 56, 0.9));
+  border: 1px solid rgba(101, 220, 194, 0.4);
+  box-shadow: inset 0 1px 0 rgba(185, 232, 213, 0.38), inset 0 -10px 20px rgba(3, 14, 24, 0.28), 0 0 14px rgba(101, 220, 194, 0.1), 0 6px 14px rgba(0, 8, 20, 0.35);
+}
+body.theme-deepsea .shop-lv { color: var(--ds-mint); text-shadow: 0 0 8px rgba(101, 220, 194, 0.45); } /* 重要數值局部發光 */
+body.theme-deepsea #codexPanel .codex-box {
+  background:
+    radial-gradient(120% 50% at 12% 0%, rgba(185, 232, 213, 0.1), transparent 55%),
+    linear-gradient(170deg, rgba(23, 75, 89, 0.97), rgba(7, 28, 43, 0.98));
+  border-color: rgba(101, 220, 194, 0.55);
+  box-shadow: inset 0 1px 0 rgba(185, 232, 213, 0.5), 0 0 24px rgba(101, 220, 194, 0.18), 0 14px 40px rgba(0, 6, 18, 0.6);
+}
+
+/* ---------- 4. 主要操作按鈕：集中核心亮光（薄荷螢光，和圖鑑「解鎖圖鑑」同一套） ---------- */
+body.theme-deepsea .btn.primary {
+  color: #053a3a;
+  background: radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.5), transparent 55%), linear-gradient(180deg, #a6f7dc, #4fd6b4);
+  border: 1px solid #d6fff1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #22977c, 0 0 16px rgba(110, 240, 205, 0.45);
+}
+body.theme-deepsea .btn.primary:hover { filter: brightness(1.06); }
+
+/* ---------- 5. 關卡徽章：深海探索徽章 × 螢光玻璃（圓角六角形） ----------
+   結構（game.js renderMenu）：.lv-glow 外圍光暈（只動 opacity）、.lv-hex 六角玻璃（外層＝描邊色，::before＝內部玻璃，::after＝反光掃過）
+   視覺注意力：lv-focus（唯一焦點）> lv-new（新關卡）> lv-open（進過、未通關）> cleared（已通關）> locked（未解鎖） */
+body.theme-deepsea .level-btn,
+body.theme-deepsea .level-btn.cleared,
+body.theme-deepsea .level-btn:disabled,
+body.theme-deepsea .level-btn:hover:not(:disabled),
+body.theme-deepsea .level-btn:active:not(:disabled) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+body.theme-deepsea .level-btn {
+  justify-self: center;
+  width: min(100%, 100px);
+  aspect-ratio: 96 / 84; /* 製作人要求縮回原本大小（2026-12-08）；圓角六角與「通關 n 次」保留 */
+  padding: 0;
+  gap: 1px;
+  justify-content: center;
+  isolation: isolate;
+  --hex-edge: rgba(117, 223, 242, 0.42);
+  --hex-top: #1d5866;
+  --hex-bot: #103747;
+}
+body.theme-deepsea .level-btn > .level-name,
+body.theme-deepsea .level-btn > .level-stars,
+body.theme-deepsea .level-btn > .level-best { position: relative; z-index: 1; }
+body.theme-deepsea .level-name { font-size: 21px; color: #f2fffb; text-shadow: 0 1px 0 rgba(3, 20, 30, 0.9), 0 0 6px rgba(3, 20, 30, 0.6); }
+body.theme-deepsea .level-stars { font-size: 13px; letter-spacing: 1px; color: var(--ds-gold); text-shadow: 0 1px 0 #7a5200; }
+/* 徽章內容：關卡編號、星數、狀態；已通關的再加一行「通關 n 次」（製作人指定保留）。最佳時間不放進徽章，滑鼠停留時看得到 */
+body.theme-deepsea .level-best { display: none; }
+body.theme-deepsea .level-btn.cleared .level-best {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ds-text);
+  text-shadow: 0 1px 0 rgba(3, 20, 30, 0.9);
+  white-space: nowrap;
+}
+body.theme-deepsea .level-btn.cleared .level-best > span:first-child,
+body.theme-deepsea .level-btn.cleared .level-best > .lb-sep { display: none; }
+body.theme-deepsea .level-btn.cleared .level-best > span:last-child { display: inline; }
+
+body.theme-deepsea .lv-hex {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--hex-edge);
+  -webkit-mask: var(--ds-hex) center / 100% 100% no-repeat;
+  mask: var(--ds-hex) center / 100% 100% no-repeat;
+  overflow: hidden;
+  transition: filter 0.15s;
+}
+body.theme-deepsea .lv-hex::before { /* 內部玻璃：上淺下深＋左上反光＋下緣內陰影 */
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  background:
+    radial-gradient(90% 60% at 30% 8%, rgba(255, 255, 255, 0.2), transparent 60%),
+    linear-gradient(180deg, var(--hex-top), var(--hex-bot));
+  -webkit-mask: var(--ds-hex) center / 100% 100% no-repeat;
+  mask: var(--ds-hex) center / 100% 100% no-repeat;
+  box-shadow: inset 0 -10px 16px rgba(0, 0, 0, 0.25);
+}
+body.theme-deepsea .lv-hex::after { /* 反光掃過（只有 .lv-shine 才會動） */
+  content: "";
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(220, 255, 250, 0.22), rgba(255, 255, 255, 0));
+  transform: translateX(0);
+}
+/* 外圍光暈（第六十節修正）：六角形輪廓的柔光＝放大一點的六角形（::before）整層模糊，只動 opacity。
+   原本是圓形漸層、大半被六角形本體蓋住，新關卡的光暈幾乎看不到 */
+body.theme-deepsea .lv-glow {
+  display: block;
+  position: absolute;
+  inset: -7px;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(5px);
+  opacity: 0;
+}
+body.theme-deepsea .lv-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(101, 220, 194, 0.85);
+  -webkit-mask: var(--ds-hex) center / 100% 100% no-repeat;
+  mask: var(--ds-hex) center / 100% 100% no-repeat;
+}
+/* 波紋：沿著六角形輪廓的細光環，從按鈕後面往外擴散、慢慢淡出（每顆新關卡都有，起點錯開） */
+body.theme-deepsea .lv-ripple {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(117, 223, 242, 0.9);
+  -webkit-mask: var(--ds-hex) center / 100% 100% no-repeat, var(--ds-hex) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  -webkit-mask-composite: xor;
+  mask: var(--ds-hex) center / 100% 100% no-repeat exclude, var(--ds-hex) center / calc(100% - 6px) calc(100% - 6px) no-repeat;
+  opacity: 0;
+}
+body.theme-deepsea .level-btn:hover:not(:disabled) .lv-hex { filter: brightness(1.15); }
+body.theme-deepsea .level-btn:active:not(:disabled) .lv-hex { filter: brightness(1.28); }
+body.theme-deepsea .level-btn:active:not(:disabled) { transform: translateY(2px); }
+
+/* C. 進過、還沒通關：正常亮度的深青玻璃，不發光 */
+body.theme-deepsea .level-btn.lv-open { --hex-edge: rgba(117, 223, 242, 0.5); --hex-top: #22606e; --hex-bot: #123c4c; }
+/* 新關卡（已解鎖、還沒進過）：薄荷描邊＋很淡的呼吸光、1.5px 浮動；每顆起點錯開，不同步 */
+body.theme-deepsea .level-btn.lv-new {
+  --hex-edge: rgba(101, 220, 194, 0.62);
+  --hex-top: #22606e; --hex-bot: #123c4c;
+  animation: lvFloat 5.2s ease-in-out var(--lv-f, 0s) infinite alternate;
+}
+body.theme-deepsea .level-btn.lv-new .lv-glow { animation: lvBreath 3.6s ease-in-out var(--lv-d, 0s) infinite alternate; }
+/* 所有新關卡（焦點如果也是新關卡一樣）都有波紋；起點依序錯開 */
+body.theme-deepsea .level-btn.is-new .lv-ripple { animation: lvRipple 4.8s ease-out var(--lv-r, 0s) infinite; }
+/* B. 目前可挑戰（唯一焦點）：比其他關卡亮、薄荷描邊、柔和外圍光暈 */
+body.theme-deepsea .level-btn.lv-focus {
+  --hex-edge: #7ff0d4;
+  --hex-top: #2f7f87; --hex-bot: #174b59;
+  animation: lvFloat 5.2s ease-in-out infinite alternate;
+}
+body.theme-deepsea .level-btn.lv-focus .lv-glow { animation: lvBreathFocus 3.6s ease-in-out infinite alternate; }
+/* A. 已通關：深海青綠玻璃、淡薄荷邊緣、勾勾標記、靜態 */
+body.theme-deepsea .level-btn.cleared { --hex-edge: rgba(101, 220, 194, 0.38); --hex-top: #1b5552; --hex-bot: #0e3238; }
+body.theme-deepsea .level-btn.cleared::after { top: 2px; right: 8px; width: 20px; height: 20px; }
+/* D. 未解鎖：深色低飽和、沒有光暈、鎖頭；保留輪廓 */
+body.theme-deepsea .level-btn.locked,
+body.theme-deepsea .level-btn:disabled {
+  filter: saturate(0.45);
+  --hex-edge: rgba(150, 180, 200, 0.4); --hex-top: #24404e; --hex-bot: #152a36;
+}
+body.theme-deepsea .level-btn.locked::after { width: 22px; height: 22px; transform: translate(-50%, -40%); opacity: 0.75; }
+body.theme-deepsea .level-btn.locked .level-name { opacity: 0.3; }
+
+/* NEW 小標籤：新關卡才有（焦點如果也是新關卡一樣顯示） */
+body.theme-deepsea .level-btn.is-new::before {
+  content: "NEW";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #053a3a;
+  background: linear-gradient(180deg, #c8fbe9, #65dcc2);
+  box-shadow: 0 1px 3px rgba(0, 10, 20, 0.45);
+}
+body.theme-deepsea .level-btn.lv-new:not(.lv-focus)::before { opacity: 0.85; }
+
+/* 反光掃過：只給唯一焦點（約 7.5 秒一次）；同樣是新關卡的按鈕表現一致，不再只有其中幾顆有 */
+body.theme-deepsea .level-btn.lv-shine .lv-hex::after { animation: lvShine 7.5s ease-in-out var(--lv-s, 0s) infinite; }
+
+/* 剛解鎖：只播一次的光波（按鈕亮一下 → 光環由中心擴散），播完回到新關卡的微弱呼吸；多顆依序錯開 */
+body.theme-deepsea .level-btn.lv-wave .lv-ripple { animation: lvWaveRing 1.6s ease-out var(--wave-delay, 0s) 1 both; }
+body.theme-deepsea .level-btn.lv-wave .lv-hex { animation: lvWaveHex 1.6s ease-out var(--wave-delay, 0s) 1 both; }
+
+@keyframes lvFloat { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
+@keyframes lvBreath { from { opacity: 0.2; } to { opacity: 0.4; } }
+@keyframes lvRipple { 0% { opacity: 0; transform: scale(1); } 12% { opacity: 0.5; } 62% { opacity: 0; transform: scale(1.24); } 100% { opacity: 0; transform: scale(1.24); } }
+@keyframes lvBreathFocus { from { opacity: 0.42; } to { opacity: 0.72; } }
+@keyframes lvShine { 0% { transform: translateX(0); } 20% { transform: translateX(420%); } 100% { transform: translateX(420%); } }
+@keyframes lvWaveRing { 0% { opacity: 0; transform: scale(1); } 12% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes lvWaveHex { 0% { filter: brightness(1); } 20% { filter: brightness(1.55); } 100% { filter: brightness(1); } }
+
+/* 效能：捲到畫面外的章節暫停動畫（沿用 game.js 的 .offscreen）；主選單隱藏時整區 display:none 本來就不跑 */
+body.theme-deepsea .chapter.offscreen .level-btn,
+body.theme-deepsea .chapter.offscreen .lv-glow,
+body.theme-deepsea .chapter.offscreen .lv-ripple,
+body.theme-deepsea .chapter.offscreen .lv-hex::after { animation-play-state: paused; }
+/* 未解鎖章節裡的關卡不動 */
+body.theme-deepsea .chapter.locked .level-btn,
+body.theme-deepsea .chapter.locked .lv-glow,
+body.theme-deepsea .chapter.locked .lv-ripple,
+body.theme-deepsea .chapter.locked .lv-hex::after { animation: none; }
+/* 減少動態效果：停用所有非必要動畫，焦點改成靜態微光 */
+@media (prefers-reduced-motion: reduce) {
+  body.theme-deepsea .level-btn,
+  body.theme-deepsea .lv-glow,
+  body.theme-deepsea .lv-ripple,
+  body.theme-deepsea .lv-hex,
+  body.theme-deepsea .lv-hex::after { animation: none !important; }
+  body.theme-deepsea .level-btn.lv-focus .lv-glow { opacity: 0.55; }
+  body.theme-deepsea .level-btn.lv-new .lv-glow { opacity: 0.3; } /* 不動，但光暈仍看得出來 */
+}
+
+/* ---------- 主選單面板螢光焦點（DESIGN.md 第六十二節）【暫定】 ----------
+   同一時間最多一個面板（game.js panelFocusUpdate 給 .pf-on）：底部 > 滑鼠停留 > 最接近畫面中央。
+   第一層：邊框換成薄荷螢光＋內側 1px 青綠線（清楚的完整輪廓，跟著原本圓角）
+   第二層：外圍 1px 淡青環＋10px 薄荷光暈＋22px 青藍淡光暈（不超過面板間距太多）
+   第三層：原本的玻璃高光／內陰影全部保留在前面 */
+body.theme-deepsea .chapter.pf-on {
+  border-color: rgba(160, 250, 228, calc(0.92 * var(--pf-k, 1)));
+  box-shadow: inset 0 1px 0 rgba(185, 232, 213, 0.32), inset 0 -12px 24px rgba(3, 14, 24, 0.3), 0 6px 16px rgba(0, 8, 20, 0.4),
+    inset 0 0 0 1px rgba(101, 220, 194, calc(0.5 * var(--pf-k, 1))), inset 0 0 10px rgba(101, 220, 194, calc(0.1 * var(--pf-k, 1))),
+    0 0 0 1px rgba(117, 223, 242, calc(0.32 * var(--pf-k, 1))), 0 0 10px 1px rgba(101, 220, 194, calc(0.4 * var(--pf-k, 1))), 0 0 22px 2px rgba(117, 223, 242, calc(0.16 * var(--pf-k, 1)));
+}
+body.theme-deepsea .shop-item.pf-on {
+  border-color: rgba(160, 250, 228, calc(0.92 * var(--pf-k, 1)));
+  box-shadow: inset 0 1px 0 rgba(185, 232, 213, 0.38), inset 0 -10px 20px rgba(3, 14, 24, 0.28), 0 0 14px rgba(101, 220, 194, 0.1), 0 6px 14px rgba(0, 8, 20, 0.35),
+    inset 0 0 0 1px rgba(101, 220, 194, calc(0.5 * var(--pf-k, 1))), inset 0 0 10px rgba(101, 220, 194, calc(0.1 * var(--pf-k, 1))),
+    0 0 0 1px rgba(117, 223, 242, calc(0.32 * var(--pf-k, 1))), 0 0 10px 1px rgba(101, 220, 194, calc(0.4 * var(--pf-k, 1))), 0 0 22px 2px rgba(117, 223, 242, calc(0.16 * var(--pf-k, 1)));
+}
+/* 雙層焦點：關卡徽章的冰青螢光（第六十二節）【暫定】
+   六角形本身沒有方框，所以不用外框線：六角描邊換成偏白冰青（清楚的邊）＋外圍六角光暈換成冰青、拉到 95%（集中的光暈）。
+   被指著時新關卡的呼吸動畫暫停（光暈固定最亮），移開後照常 */
+body.theme-deepsea .level-btn.bf-on { outline: none; filter: none; --hex-edge: rgba(214, 250, 255, 0.95); }
+body.theme-deepsea .level-btn.bf-on .lv-glow { animation: none; opacity: 0.95; }
+body.theme-deepsea .level-btn.bf-on .lv-glow::before { background: rgba(170, 240, 255, 0.95); }
