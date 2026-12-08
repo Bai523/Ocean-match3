@@ -1,0 +1,242 @@
+/* =====================================================================
+   海底玻璃風 UI 主題（DESIGN.md 第五十三節）【建議方案・可隨時還原】
+   - 這個檔案的每一條規則都限定在 body.theme-glass 底下，不改動 style.css 的任何原始樣式。
+   - 還原成原本風格：把 index.html 的 <body> 上的 theme-glass 拿掉（或移除這個 <link>），就完全回到原樣。
+   - 臨時比較：網址加 ?theme=classic 會在這次開啟時暫時關掉玻璃風（不存檔）。
+   - 只套用在 UI（面板、卡片、按鈕、提示）；角色美術、棋盤方塊、怪物畫布內的內容都不變。
+   ===================================================================== */
+
+body.theme-glass {
+  /* 共用玻璃規則：色彩層次（深海藍 → 青藍 → 薄荷綠 → 淡青白） */
+  --g-deep: rgba(7, 36, 68, 0.66);           /* 深海藍：穩定的底色 */
+  --g-sea: rgba(28, 128, 165, 0.42);         /* 青藍：海水感 */
+  --g-mint: #8de0c0;                         /* 薄荷綠：強調、療癒 */
+  --g-mint-soft: rgba(141, 224, 192, 0.55);
+  --g-hi: rgba(230, 255, 250, 0.6);          /* 淡青白：玻璃上緣高光 */
+  --g-edge: rgba(190, 242, 255, 0.42);       /* 細描邊 */
+  --g-blur: blur(8px) saturate(1.15);
+  /* 玻璃材質：上淺下深的漸層＋左上角柔和反光 */
+  --g-fill:
+    radial-gradient(120% 70% at 12% 0%, rgba(255, 255, 255, 0.16), transparent 55%),
+    linear-gradient(165deg, var(--g-sea), var(--g-deep));
+  /* 玻璃厚度：上緣亮線＋下緣內陰影＋輕微懸浮陰影 */
+  --g-shadow:
+    inset 0 1px 0 var(--g-hi),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 -10px 20px rgba(0, 18, 42, 0.22),
+    0 6px 16px rgba(0, 14, 36, 0.32);
+}
+
+/* ---------- 1. 資訊框（主選單總星數／金幣、戰鬥上方關卡／時間／金幣） ---------- */
+body.theme-glass .stat {
+  background: var(--g-fill);
+  border: 1px solid var(--g-edge);
+  box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+body.theme-glass .stat .label { color: #c9f4ec; }
+
+/* ---------- 2. 一般按鈕（音效／音樂／音量、主選單、重新開始、除錯；清除存檔與「點我開啟聲音」維持原樣） ---------- */
+body.theme-glass .btn:not(.primary):not(.audio-unlock):not([id="resetSaveBtn"]) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(30, 120, 160, 0.5), rgba(8, 48, 88, 0.62));
+  border: 1px solid var(--g-edge);
+  box-shadow: inset 0 1px 0 var(--g-hi), 0 4px 12px rgba(0, 14, 36, 0.3);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+body.theme-glass .btn:not(.primary):not(.audio-unlock):not([id="resetSaveBtn"]):hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(44, 150, 190, 0.58), rgba(12, 66, 110, 0.68));
+}
+/* 開啟中的開關：薄荷青綠玻璃（不只靠顏色：原本的圖示文字照舊） */
+body.theme-glass .btn.on:not(.primary):not(.audio-unlock):not([id="resetSaveBtn"]) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(60, 200, 190, 0.72), rgba(14, 120, 130, 0.78));
+  border-color: rgba(190, 255, 235, 0.75);
+}
+
+/* ---------- 3. 音量面板 ---------- */
+body.theme-glass .vol-panel {
+  background:
+    radial-gradient(120% 70% at 12% 0%, rgba(255, 255, 255, 0.12), transparent 55%),
+    linear-gradient(165deg, rgba(20, 96, 130, 0.9), rgba(6, 34, 66, 0.94));
+  border: 1px solid var(--g-edge);
+  box-shadow: inset 0 1px 0 var(--g-hi), 0 10px 24px rgba(0, 14, 36, 0.45);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+
+/* ---------- 4. 主選單：小標題、章節卡片、關卡按鈕 ---------- */
+body.theme-glass .menu-heading::before { /* 小水晶光點（少量裝飾） */
+  content: "";
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  background: linear-gradient(135deg, #ffffff, var(--g-mint));
+  box-shadow: 0 0 8px var(--g-mint-soft);
+}
+body.theme-glass .menu-heading::after {
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(185, 232, 213, 0.75), rgba(160, 240, 255, 0));
+}
+/* 章節卡片：深海玻璃（各章背景圖照舊畫在 ::before） */
+body.theme-glass .chapter {
+  background:
+    radial-gradient(120% 60% at 10% 0%, rgba(255, 255, 255, 0.14), transparent 55%),
+    linear-gradient(160deg, rgba(26, 128, 172, 0.62), rgba(6, 40, 82, 0.8));
+  border: 1px solid var(--g-edge);
+  box-shadow: var(--g-shadow);
+}
+/* 關卡按鈕：圓潤玻璃按鈕（保留原本往下壓的按壓感，陰影改柔和） */
+body.theme-glass .level-btn {
+  border: 1px solid rgba(190, 242, 255, 0.55);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, rgba(60, 170, 210, 0.5), rgba(8, 56, 108, 0.78));
+  box-shadow: inset 0 1px 0 var(--g-hi), 0 3px 0 rgba(4, 30, 62, 0.85), 0 6px 12px rgba(0, 14, 36, 0.28);
+}
+body.theme-glass .level-btn:hover:not(:disabled) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, rgba(84, 196, 230, 0.6), rgba(14, 76, 132, 0.82));
+}
+body.theme-glass .level-btn:active:not(:disabled) { box-shadow: inset 0 1px 0 var(--g-hi), 0 1px 0 rgba(4, 30, 62, 0.85); }
+/* 已通關：金色描邊照舊，底色改成帶一點金光的玻璃（勾勾圖示照舊） */
+body.theme-glass .level-btn.cleared {
+  border-color: rgba(255, 216, 106, 0.85);
+  background:
+    linear-gradient(180deg, rgba(255, 236, 170, 0.3), rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, rgba(200, 170, 90, 0.35), rgba(8, 56, 108, 0.8));
+}
+body.theme-glass .level-btn.locked,
+body.theme-glass .level-btn:disabled { box-shadow: 0 3px 0 rgba(4, 30, 62, 0.85); }
+
+/* ---------- 5. 生物升級（商店）：青綠玻璃卡片 ---------- */
+body.theme-glass .shop-item {
+  background:
+    radial-gradient(120% 60% at 10% 0%, rgba(255, 255, 255, 0.16), transparent 55%),
+    linear-gradient(165deg, rgba(36, 150, 150, 0.46), rgba(6, 46, 74, 0.8));
+  border: 1px solid rgba(185, 240, 225, 0.5);
+  box-shadow: var(--g-shadow);
+}
+body.theme-glass .shop-icon {
+  border-color: rgba(220, 255, 245, 0.75);
+  box-shadow: inset 0 -4px 8px rgba(0, 30, 60, 0.35), 0 0 0 3px rgba(141, 224, 192, 0.18);
+}
+body.theme-glass .shop-lv { color: #c9f4ec; }
+/* 購買按鈕：價格與狀態維持原本的金色／灰色／綠色「已滿級」（不只靠顏色：圖示與文字照舊），只加上緣玻璃高光 */
+body.theme-glass .buy-btn:not(:disabled):not(.max) {
+  box-shadow: 0 4px 0 #b07d00, inset 0 2px 0 rgba(255, 255, 255, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+/* ---------- 6. 結算面板（沿用第五十／五十一節規格，只加玻璃邊緣高光） ---------- */
+body.theme-glass .overlay .panel {
+  border-width: 1px;
+  box-shadow:
+    0 0 26px var(--rp-glow),
+    0 14px 44px rgba(0, 6, 20, 0.55),
+    inset 0 1px 0 rgba(235, 255, 252, 0.55),
+    inset 1px 0 0 rgba(235, 255, 252, 0.12),
+    inset -1px 0 0 rgba(235, 255, 252, 0.12),
+    inset 0 -18px 40px rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+/* 結算面板上的一般按鈕：原本是白底深字，改成淺青白玻璃（文字仍是深色，清楚） */
+body.theme-glass .overlay .panel .btn.btn:not(.primary) {
+  background: linear-gradient(180deg, rgba(240, 253, 255, 0.95), rgba(196, 236, 246, 0.9));
+  color: #0b2547;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(0, 14, 36, 0.3);
+}
+body.theme-glass .overlay .panel .btn.btn:not(.primary):hover { background: linear-gradient(180deg, #ffffff, rgba(210, 242, 250, 0.95)); }
+
+/* ---------- 7. 提示訊息 ---------- */
+/* 對話／教學卡片：淡青白玻璃（深色文字，閱讀清楚） */
+body.theme-glass .dialog-card {
+  background:
+    radial-gradient(120% 70% at 10% 0%, rgba(255, 255, 255, 0.9), transparent 60%),
+    linear-gradient(180deg, rgba(240, 253, 255, 0.95), rgba(206, 240, 236, 0.93));
+  border: 1.5px solid rgba(160, 230, 215, 0.95);
+  box-shadow: inset 0 1px 0 #ffffff, inset 0 -6px 0 rgba(141, 224, 192, 0.25), 0 10px 30px rgba(0, 10, 40, 0.45);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+/* 操作說明：青綠玻璃膠囊 */
+body.theme-glass .howto {
+  background: linear-gradient(180deg, rgba(40, 140, 140, 0.4), rgba(6, 40, 64, 0.62));
+  border: 1px solid rgba(185, 240, 225, 0.4);
+  box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.45);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+  opacity: 0.95;
+}
+/* 長按敵人的名稱標籤（第五十二節）：小型半透明玻璃標籤（位置規則不變：固定在敵人下方） */
+body.theme-glass .peek-name {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%),
+    rgba(8, 44, 70, 0.8);
+  box-shadow: inset 0 1px 0 rgba(235, 255, 250, 0.5), 0 0 10px rgba(141, 224, 192, 0.35), 0 3px 8px rgba(0, 15, 40, 0.4);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+}
+
+/* ---------- 8. 戰鬥資訊：清楚優先，只加細緻描邊與上緣高光（底色不變透明） ---------- */
+body.theme-glass #monsterCanvas {
+  border: 1.5px solid rgba(190, 242, 255, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 15, 40, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+body.theme-glass .player {
+  border-width: 1.5px;
+  box-shadow: 0 4px 12px rgba(0, 15, 40, 0.4), inset 0 1px 0 rgba(230, 255, 245, 0.4);
+}
+body.theme-glass .buff { box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.35); }
+
+/* ---------- 9. 關卡開場劇情（第五十四節）：海底玻璃泡泡對話框 ---------- */
+body.theme-glass .dialog.story .dialog-card {
+  color: #f2fbff;
+  background:
+    radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.18), transparent 55%),
+    linear-gradient(165deg, rgba(34, 140, 160, 0.72), rgba(8, 46, 84, 0.86));
+  border: 1.5px solid rgba(200, 245, 255, 0.6);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(235, 255, 252, 0.65), inset 0 -10px 22px rgba(0, 18, 42, 0.25), 0 10px 26px rgba(0, 10, 36, 0.45);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+body.theme-glass .dialog.story .dialog-text { color: #f4fcff; text-shadow: 0 1px 2px rgba(0, 20, 45, 0.55); }
+body.theme-glass .dialog.story .dialog-text small { color: #c9f4ec; }
+body.theme-glass .dialog.story .dialog-text b { color: #b9f0dc; }
+body.theme-glass .dialog.story.narration .dialog-text { color: #e4f6fb; }
+body.theme-glass .dialog.story .dialog-name {
+  color: #06343c;
+  background: linear-gradient(180deg, #e6fff6, #8de0c0);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 20, 50, 0.35), 0 0 8px rgba(141, 224, 192, 0.45);
+}
+body.theme-glass .dialog.story .dialog-icon {
+  background: radial-gradient(circle at 40% 32%, rgba(255, 255, 255, 0.95), rgba(200, 240, 250, 0.9) 55%, rgba(120, 200, 225, 0.9));
+  border: 2px solid rgba(225, 252, 255, 0.95);
+  box-shadow: 0 0 0 3px rgba(141, 224, 192, 0.3), 0 6px 14px rgba(0, 14, 36, 0.4);
+}
+body.theme-glass .dialog.story .dialog-icon.qq { background: transparent; border-color: transparent; box-shadow: none; } /* QQ：玻璃外環畫在頭像圖裡（第五十五節） */
+
+/* 主選單面板螢光焦點（DESIGN.md 第六十二節）：玻璃風原本的陰影＋螢光邊線＋外圍光暈 */
+body.theme-glass .chapter.pf-on,
+body.theme-glass .shop-item.pf-on {
+  border-color: rgba(160, 250, 228, calc(0.95 * var(--pf-k, 1)));
+  box-shadow: var(--g-shadow),
+    inset 0 0 0 1px rgba(101, 220, 194, calc(0.55 * var(--pf-k, 1))), inset 0 0 10px rgba(101, 220, 194, calc(0.12 * var(--pf-k, 1))),
+    0 0 0 1px rgba(117, 223, 242, calc(0.35 * var(--pf-k, 1))), 0 0 10px 1px rgba(101, 220, 194, calc(0.42 * var(--pf-k, 1))), 0 0 22px 2px rgba(117, 223, 242, calc(0.18 * var(--pf-k, 1)));
+}
+/* 雙層焦點：購買按鈕冰青光（保留玻璃風原本的陰影） */
+body.theme-glass .buy-btn.bf-on:not(:disabled):not(.max) {
+  box-shadow: 0 4px 0 #b07d00, inset 0 2px 0 rgba(255, 255, 255, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 0 0 2px rgba(214, 250, 255, 0.95), 0 0 12px 2px rgba(150, 235, 255, 0.7);
+}

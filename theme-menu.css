@@ -1,0 +1,257 @@
+/* =====================================================================
+   主頁面深海螢光玻璃 UI：深海背景 × 局部模糊 × 高亮螢光玻璃（DESIGN.md 第六十九節）【暫定，可隨時還原】
+   - 只作用在主選單：每一條規則都限定 body.theme-deepsea.theme-menu.screen-menu。
+     戰鬥畫面、結算、劇情等其他畫面完全沿用 theme-deepsea.css，不受影響。
+   - 取代第六十八節的「明亮夢幻海洋」（theme-bright.css，已移除）。
+   - 主選單背景圖、背景動畫、視差、排版與尺寸、焦點觸發規則都不改。
+   - 原則：深海背景給氛圍，明暗對比給辨識度，局部模糊降低細節干擾，螢光負責吸引目光。
+   - 還原：拿掉 <body> 的 theme-menu（或刪掉 index.html 這行 <link>）；網址加 ?theme=deep 可臨時比較第六十節的原本樣子。
+   ===================================================================== */
+
+/* ---------- 1. 背景：恢復深海色調（只有一層，不和其他暗化層疊加） ----------
+   取代 theme-deepsea.css 的整片遮罩（原本偏墨黑的 40% → 52% → 64%）：
+   改成偏海洋藍的深色（不是黑色），上 30% → 中 40% → 下 50%，四周再加一圈很淡的暗角（最外 28%）收住畫面，
+   中央內容欄的區域維持較通透；光束、泡泡、遠方剪影比原本深海版稍明顯（60%／70%／80%），保留生命感 */
+body.theme-deepsea.theme-menu.screen-menu > .page-bg::after {
+  background:
+    radial-gradient(130% 95% at 50% 40%, rgba(2, 14, 30, 0) 55%, rgba(2, 14, 30, 0.28) 100%),
+    linear-gradient(180deg, rgba(4, 32, 62, 0.3) 0%, rgba(4, 28, 56, 0.4) 55%, rgba(3, 18, 40, 0.5) 100%);
+}
+/* （主選單不會有 data-ch／data-bg；多加 :not 是為了蓋過 theme-deepsea.css 同一條規則的權重） */
+body.theme-deepsea.theme-menu.screen-menu:not([data-ch]):not([data-bg])::before { opacity: 0.6; }
+body.theme-deepsea.theme-menu.screen-menu:not([data-ch]):not([data-bg])::after { opacity: 0.7; }
+body.theme-deepsea.theme-menu.screen-menu .bg-swimmers { opacity: 0.8; }
+
+/* ---------- 2. 玻璃面板：半透明深青藍玻璃＋晶體高光＋深藍浮起陰影 ----------
+   底色 70% → 82%（深海版原本 84% → 92%，接近不透明），背景隱約透出；
+   上緣一道細的晶體高光＋左上柔和反射；描邊是細的冰青線（不是粗實線）；
+   外陰影改成較深、較散的深藍色，讓面板像漂浮在海裡 */
+body.theme-deepsea.theme-menu.screen-menu .chapter {
+  --chapter-bg-opacity: 0.32; /* 卡片內的章節圖（原本 65%，深海版 50%；製作人要求面板更透、看得到後方泡泡 → 32%） */
+  --cb-shadow: inset 0 1px 0 rgba(210, 248, 236, 0.42), inset 0 -14px 26px rgba(2, 14, 28, 0.3), 0 12px 28px rgba(1, 12, 28, 0.5), 0 2px 6px rgba(1, 12, 28, 0.35);
+  background:
+    linear-gradient(180deg, rgba(220, 250, 240, 0.07), rgba(220, 250, 240, 0) 18%),
+    radial-gradient(120% 60% at 10% 0%, rgba(200, 240, 228, 0.13), transparent 55%),
+    linear-gradient(rgba(190, 232, 244, 0.045), rgba(190, 232, 244, 0.045)),  /* 霧面：整片極淡的乳白冰青（第七十二節） */
+    linear-gradient(160deg, rgba(16, 72, 94, 0.44), rgba(6, 30, 50, 0.58)); /* 70%→82% → 26%→40%（da）→ 霧面玻璃 40%→54%（第七十二節）→ 44%→58%（第七十三節） */
+  border-color: rgba(140, 232, 246, 0.3);
+  box-shadow: var(--cb-shadow);
+}
+body.theme-deepsea.theme-menu.screen-menu .shop-item {
+  --cb-shadow: inset 0 1px 0 rgba(210, 248, 236, 0.46), inset 0 -10px 20px rgba(2, 14, 28, 0.26), 0 0 14px rgba(101, 220, 194, 0.1), 0 10px 24px rgba(1, 12, 28, 0.48), 0 2px 6px rgba(1, 12, 28, 0.32);
+  background:
+    linear-gradient(180deg, rgba(220, 250, 240, 0.07), rgba(220, 250, 240, 0) 22%),
+    radial-gradient(120% 60% at 10% 0%, rgba(200, 240, 228, 0.14), transparent 55%),
+    linear-gradient(165deg, rgba(30, 98, 116, 0.26), rgba(8, 36, 56, 0.4)); /* 製作人要求和章節卡片一樣調透：72%→86% 改 26%→40% */
+  box-shadow: var(--cb-shadow);
+}
+/* 資源膠囊（總星數／金幣） */
+body.theme-deepsea.theme-menu.screen-menu .menu-res {
+  background: rgba(6, 32, 54, 0.58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 10px rgba(1, 12, 28, 0.35);
+}
+
+/* ---------- 3. 面板局部背景模糊：只模糊面板範圍內的背景，面板外的海洋維持清楚 ----------
+   章節卡片資訊最多（徽章＋章節圖）→ 6px；升級卡片文字小 → 7px；資源膠囊 4px。
+   只在有滑鼠的裝置（電腦）開啟；觸控裝置照第五十八節的效能原則不做背景模糊（漸層、高光、陰影照舊） */
+@media (hover: hover) and (pointer: fine) {
+  body.theme-deepsea.theme-menu.screen-menu .chapter { -webkit-backdrop-filter: blur(5.2px) saturate(1.15); backdrop-filter: blur(5.2px) saturate(1.15); } /* 6px → 2px（da）→ 霧面 4px（第七十二節）→ 5.2px（+30%，第七十三節）；只模糊卡片後方的背景，卡片內容不模糊 */
+  body.theme-deepsea.theme-menu.screen-menu .shop-item { -webkit-backdrop-filter: blur(2px) saturate(1.1); backdrop-filter: blur(2px) saturate(1.1); } /* 輕度霧化（7px → 2px），和章節卡片一致 */
+  body.theme-deepsea.theme-menu.screen-menu .menu-res { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+}
+
+/* ---------- 4. 螢光：面板（薄荷青綠，第二焦點）加亮 ----------
+   邊框 92% → 98%；內側薄荷線 50% → 60%；外圍淡青環 32% → 60%；
+   薄荷光暈 10px/40% → 14px/62%；青藍淡光暈 22px/16% → 32px/26%。降亮（--pf-k 45%）照舊 */
+body.theme-deepsea.theme-menu.screen-menu .chapter.pf-on,
+body.theme-deepsea.theme-menu.screen-menu .shop-item.pf-on {
+  border-color: rgba(175, 255, 234, calc(0.98 * var(--pf-k, 1)));
+  box-shadow: var(--cb-shadow),
+    inset 0 0 0 1px rgba(101, 220, 194, calc(0.6 * var(--pf-k, 1))), inset 0 0 12px rgba(101, 220, 194, calc(0.12 * var(--pf-k, 1))),
+    0 0 0 1px rgba(150, 240, 250, calc(0.6 * var(--pf-k, 1))), 0 0 14px 2px rgba(101, 220, 194, calc(0.62 * var(--pf-k, 1))), 0 0 32px 6px rgba(117, 223, 242, calc(0.26 * var(--pf-k, 1)));
+}
+
+/* ---------- 5. 螢光：按鈕（明亮冰青、偏白，第一焦點）加亮，永遠比面板亮 ---------- */
+/* 關卡徽章：六角描邊 95% → 接近純白冰青 100%；外圍六角光暈更大一圈（-7px → -9px）、更白、不透明 */
+body.theme-deepsea.theme-menu.screen-menu .level-btn.bf-on { --hex-edge: rgba(236, 253, 255, 1); }
+body.theme-deepsea.theme-menu.screen-menu .level-btn.bf-on .lv-glow { inset: -9px; opacity: 1; filter: blur(6px); }
+body.theme-deepsea.theme-menu.screen-menu .level-btn.bf-on .lv-glow::before { background: rgba(196, 247, 255, 1); }
+body.theme-deepsea.theme-menu.screen-menu .level-btn.bf-on .lv-hex { filter: brightness(1.2); }
+/* 購買按鈕：冰白環 2px 100%＋冰青光暈 16px/85%＋外圈淡光 30px/32%（原本 12px/70%） */
+body.theme-deepsea.theme-menu.screen-menu .buy-btn.bf-on:not(:disabled):not(.max) {
+  box-shadow: 0 4px 0 #b07d00, inset 0 2px 0 rgba(255, 255, 255, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 0 0 2px rgba(232, 252, 255, 1), 0 0 16px 3px rgba(160, 240, 255, 0.85), 0 0 30px 8px rgba(150, 235, 255, 0.32);
+}
+/* 上方按鈕列與清除存檔：外框線 100%、柔光 6px/75% → 10px/95% */
+body.theme-deepsea.theme-menu.screen-menu .audio-toggles > .btn.bf-on,
+body.theme-deepsea.theme-menu.screen-menu #resetSaveBtn.bf-on {
+  outline-color: rgba(232, 252, 255, 1);
+  filter: drop-shadow(0 0 10px rgba(160, 240, 255, 0.95));
+}
+
+/* ---------- 6. 彈出視窗：開啟期間模糊後方主頁面，關閉後恢復 ----------
+   圖鑑（全畫面遮罩）：遮罩本身加背景模糊 5px，底色從 62% 降到 50%（模糊已經能把注意力拉到視窗上）。
+   音量設定（上方小面板）：開著的時候，後方主選單內容（章節、升級卡片）模糊 3px、稍微變暗；面板本身不受影響。
+   「清除存檔」用的是瀏覽器內建的確認框，不在網頁畫面裡，無法加模糊 */
+body.theme-deepsea.theme-menu.screen-menu .codex-overlay {
+  background: rgba(2, 14, 32, 0.5);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+body.theme-deepsea.theme-menu.screen-menu #menuScreen { transition: filter 0.2s ease; }
+body.theme-deepsea.theme-menu.screen-menu:has(#volPanel:not([hidden])) #menuScreen { filter: blur(3px) brightness(0.85); }
+@media (prefers-reduced-motion: reduce) {
+  body.theme-deepsea.theme-menu.screen-menu #menuScreen { transition: none; }
+}
+
+/* =====================================================================
+   7. 三層景深（DESIGN.md 第七十節）：後景海洋（輕微模糊）× 中景操作面板（清楚，不動）× 前景漂浮泡泡
+   ===================================================================== */
+/* ---------- 7-1. 後景：原本的背景層整層輕微模糊 ----------
+   只模糊背景層本身（.page-bg、遠方剪影、背景小泡泡），面板所在的 .app 完全不套模糊。
+   模糊會讓背景層邊緣往外淡出 → 背景層四邊各往外多延伸一點（上左右 10px、下方 100px → 106px），畫面邊緣不會露出深色底；
+   因此捲到最底時沙地最下面約 6px 在畫面外（第六十一節的視差位移量，第七十九節起為 100px） */
+body.theme-deepsea.theme-menu.screen-menu > .page-bg {
+  top: -10px; left: -10px; right: -10px; bottom: -106px;
+  filter: blur(2px);
+}
+/* `20261208dn`：剪影與背景小泡泡不再另外模糊（兩者每格都在動，整個畫面重新模糊很耗效能，是主選單卡頓的主因之一） */
+@media (prefers-reduced-motion: reduce) {
+  body.theme-deepsea.theme-menu.screen-menu > .page-bg { bottom: -6px; }
+}
+
+/* ---------- 7-2. 前景：漂浮泡泡（`20261208dn` 簡化：純 CSS 動畫、拿掉透鏡與逐格程式） ----------
+   圖層：.fg-bubbles 是 <body> 的直接子元素；fixed、z-index 2 → 畫在所有面板上方（.app 是 z-index 1）。第八十節起只放近景，中、遠景在 .fg-bubbles.fg-back（z-index 0，面板後方）。
+   圖鑑（48）、提示（47）、暫停（60）在泡泡上方。容器與泡泡都 pointer-events: none，不攔截滑鼠與觸控。
+   效能：外層只動 transform／opacity（上升、淡入淡出），內層 <i> 只動 transform（左右擺動）；模糊（filter）是固定值，
+     只算一次、之後由顯示卡搬移，不會每格重算。
+   水平位置：--px＝面板跑道（game.js fgLanes 依面板欄位換算，一定經過面板前方）；--x＝背景跑道（視窗百分比）。
+   第七十二節起改成「近的清楚、遠的淡而模糊」：
+   第七十五節（目前）：尺寸再 ×0.83；模糊 近 ＜ 中 ＜ 遠；速度 近 ＞ 中 ＞ 遠；少數從左下、右側邊緣斜向飄入：
+   速度（第七十六節）以中景為 1 倍：近 1.5 倍、遠 0.45 倍（越遠越慢）。
+   近（n）：64～80px、模糊 1.1～1.3px、面板跑道 52～54%／背景 42%、全程 21～21.5 秒（實測約 1.5 倍；大泡泡多走自身直徑的距離，所以秒數比 30÷1.5 略長）；
+   中（m）：18～29px、模糊 1.5～1.7px、44～48%、全程 28～33 秒（1 倍；右側中途進入的那顆 19 秒走 62% 高度，速度相同）；
+   遠（f）：7～11px、模糊 1.7～2px、26～32%、全程 64～72 秒（約 0.45 倍；右側中途進入的那顆 54 秒走 80% 高度）。 */
+.fg-bubbles { display: none; }
+body.theme-deepsea.theme-menu.screen-menu .fg-bubbles {
+  display: block;
+  position: fixed;
+  /* 第八十六節：高度固定為「網址列收起時的視窗高度」（100lvh），手機網址列收合／展開時容器不會變高變矮，
+     泡泡起點（top: 100%）與上浮距離（vh）不跟著跳；不支援 lvh 的瀏覽器用 100vh */
+  top: 0; left: 0; right: 0;
+  height: 100vh;
+  height: 100lvh;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+/* 第八十節：中、遠景泡泡依視差在面板後方 → 另一層 z-index 0（背景／剪影 −1 之上、面板 .app 1 之下） */
+body.theme-deepsea.theme-menu.screen-menu .fg-bubbles.fg-back { z-index: 0; }
+/* 第九十五節：前景（近景）容器自成合成圖層，確保手機瀏覽器一定把它畫在面板上方（製作人回報大泡泡滑動時偶爾被面板蓋住又出現）。
+   只影響圖層，外觀不變 */
+body.theme-deepsea.theme-menu.screen-menu .fg-bubbles:not(.fg-back) { will-change: transform; }
+.fg-bubble {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y0, 100%);   /* 第七十五節：少數泡泡從右側邊緣中途進入（--y0／--ry），其他從下緣 */
+  width: var(--s);
+  height: var(--s);
+  margin-left: calc(var(--s) / -2);
+  /* 第八十八節：外層只負責滑動視差的位移（game.js 每次捲動直接寫 transform，不碰動畫 → 手機上不會一格一格卡） */
+  will-change: transform;
+}
+/* 中層 <b>：上浮與慢漂移動畫（原本在外層，第八十八節移到這裡，和外層的視差位移互不覆寫） */
+.fg-bubble > b {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: var(--o); /* 第八十九節：透明度固定，不再跟著上浮進度淡入淡出（泡泡進出都在畫面外完成） */
+  will-change: transform, translate;
+  /* fgRise：等速上浮（transform）；fgDrift：第三組最慢的左右擺動（獨立的 translate 屬性，和上浮相加、不互相覆寫；第八十三節） */
+  animation: fgRise var(--t) linear var(--d) infinite,
+             fgDrift var(--p3, 20s) ease-in-out var(--d3, 0s) infinite alternate;
+}
+/* 光影強度依遠近分級（第七十四節）：--hl 反光／高光倍率、--glow 外圍光暈 */
+.fg-bubble.n { --hl: 1;    --glow: 0.26; }
+.fg-bubble.m { --hl: 0.82; --glow: 0.16; }
+.fg-bubble.f { --hl: 0.6;  --glow: 0; }
+.fg-bubble i {
+  position: absolute;
+  inset: 0;
+  scale: var(--fs, 1); /* 第八十九節：滑動換算時補償 fgRise 的 0.94→1.06 縮放，讓大小不跳；平常是 1 */
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, calc(0.9 * var(--hl))) 0 7%, rgba(255, 255, 255, 0) 20%),       /* 左上主反光（0.85 → 0.9） */
+    radial-gradient(60% 26% at 50% 16%, rgba(225, 250, 255, calc(0.34 * var(--hl))) 0 40%, rgba(225, 250, 255, 0) 100%), /* 上側柔和冰青反光（第七十四節新增，小面積） */
+    radial-gradient(circle at 70% 76%, rgba(220, 248, 255, calc(0.5 * var(--hl))) 0 5%, rgba(220, 248, 255, 0) 14%),      /* 右下小反光（0.45 → 0.5） */
+    radial-gradient(circle at 60% 64%, rgba(200, 245, 255, 0) 44%, rgba(200, 245, 255, calc(0.34 * var(--hl))) 55%, rgba(200, 245, 255, 0) 64%), /* 折射：右下內側淡亮弧（0.3 → 0.34） */
+    radial-gradient(circle at 42% 38%, rgba(4, 30, 52, 0) 50%, rgba(4, 30, 52, 0.12) 62%, rgba(4, 30, 52, 0) 68%),        /* 折射：左上內側微暗 */
+    radial-gradient(circle, rgba(140, 226, 255, 0) 55%, rgba(140, 226, 255, calc(0.36 * var(--hl))) 62%, rgba(225, 250, 255, var(--hl)) 69%, rgba(140, 226, 255, calc(0.3 * var(--hl))) 72%, rgba(140, 226, 255, 0) 75%), /* 邊緣青藍高光（第七十四節：內側 0.28 → 0.36、外側多一道 0.3 柔邊，約 +25%） */
+    radial-gradient(circle, rgba(2, 24, 44, 0) 72%, rgba(2, 24, 44, 0.3) 76%, rgba(2, 24, 44, 0) 81%),   /* 外圈淡暗邊：在明亮的面板上也看得出輪廓 */
+    radial-gradient(circle, rgba(215, 246, 255, 0.13) 0 60%, rgba(215, 246, 255, 0) 70%);              /* 內部淡水色（0.1 → 0.13，小幅提亮） */
+  box-shadow: 0 0 calc(var(--s) * 0.08 + 2px) 0 rgba(120, 220, 255, var(--glow)); /* 貼近泡泡的淡青藍光暈（近 26%、中 16%、遠沒有） */
+  filter: blur(var(--b));
+  will-change: transform, translate;
+  /* 自然擺動（第八十三節）：三組週期互不成整數比的平滑擺動相加（這裡兩組＋外層 fgDrift 一組），每顆的幅度、週期、相位、初始方向
+     由 game.js fgWobbleInit 在載入時隨機決定（--a1～3、--p1～3、--d1～3）。ease-in-out 往返：轉向時速度平滑降到 0，不會突然折返 */
+  animation: fgSway var(--p1, calc(var(--t) / 3)) ease-in-out var(--d1, var(--d)) infinite alternate,
+             fgSway2 var(--p2, 6s) ease-in-out var(--d2, 0s) infinite alternate;
+}
+@keyframes fgRise {
+  0%   { transform: translate3d(0, 0, 0) scale(0.94); }
+  100% { transform: translate3d(var(--dx, 0px), calc(-1 * var(--ry, 100vh) - var(--s) - 40px), 0) scale(1.06); } /* --dx：斜向漂移（從左下、右側飄入），第七十五節 */
+}
+@keyframes fgSway {
+  from { transform: translate3d(calc(var(--a1, var(--sw)) * -1), 0, 0); }
+  to   { transform: translate3d(var(--a1, var(--sw)), 0, 0); }
+}
+@keyframes fgSway2 {
+  from { translate: calc(var(--a2, 0px) * -1) 0; }
+  to   { translate: var(--a2, 0px) 0; }
+}
+@keyframes fgDrift {
+  from { translate: calc(var(--a3, 0px) * -1) 0; }
+  to   { translate: var(--a3, 0px) 0; }
+}
+/* 第九十節：滑動視差交給合成器（和頁面捲動同一格更新）。外層 translate ＝ −k × 捲動距離（px），與 game.js FG_WORLD_K 相同。
+   範圍用固定的 0～100000px（不是「0～可捲動最大值」），所以網址列收合、頁面高度改變都不影響換算；JS 只在回收時寫 transform */
+.fg-bubble.n { --k: 1.2; }
+.fg-bubble.m { --k: 0.8; }
+.fg-bubble.f { --k: 0.36; }
+@keyframes fgPar {
+  from { translate: 0 0; }
+  to   { translate: 0 calc(var(--k) * -100000px); }
+}
+@supports (animation-timeline: scroll()) and (animation-range: 0px 1px) {
+  .fg-bubble {
+    animation: fgPar linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 100000px;
+  }
+}
+/* 第九十四節 A/B 測試（網址 ?ab=tf／rng／tfrng，平常不生效）：tf＝改用 transform；rng＝範圍改用預設 0～可捲動最大值（--fgmax 由 game.js 寫）；tfrng＝兩者 */
+@keyframes fgParT {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, calc(var(--k) * -100000px), 0); }
+}
+@keyframes fgParR {
+  from { translate: 0 0; }
+  to   { translate: 0 calc(var(--k) * var(--fgmax, 0px) * -1); }
+}
+@keyframes fgParTR {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, calc(var(--k) * var(--fgmax, 0px) * -1), 0); }
+}
+@supports (animation-timeline: scroll()) and (animation-range: 0px 1px) {
+  body.ab-tf .fg-bubble { animation-name: fgParT; }
+  body.ab-rng .fg-bubble { animation-name: fgParR; animation-range: normal; }
+  body.ab-tfrng .fg-bubble { animation-name: fgParTR; animation-range: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.theme-deepsea.theme-menu.screen-menu .fg-bubbles { display: none; }
+}
+/* 第九十二節：手機 A/B 測試開關（網址 ?ab=…，平常不生效；game.js 會在 body 加 ab-* class） */
+body.ab-noloop .bg-swimmers { display: none; }
+body.ab-noglass * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.ab-nobg > .page-bg { filter: none !important; animation: none !important; transform: none !important; }
+body.ab-nobub .fg-bubble i { filter: none !important; }
