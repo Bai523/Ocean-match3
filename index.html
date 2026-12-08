@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>海洋三消大冒險</title>
+  <link rel="stylesheet" href="style.css?v=20261209er">
+  <!-- 海底玻璃風主題（DESIGN.md 第五十三節）：只在 <body> 有 theme-glass 時生效。還原原本風格：拿掉 body 的 theme-glass（或刪掉這行） -->
+  <link rel="stylesheet" href="theme-glass.css?v=20261209er">
+  <!-- 深海螢光玻璃風（DESIGN.md 第六十節）：疊在玻璃風上面，只在 <body> 有 theme-deepsea 時生效。還原：拿掉 body 的 theme-deepsea（或刪掉這行）；?theme=glass 臨時比較 -->
+  <link rel="stylesheet" href="theme-deepsea.css?v=20261209er">
+  <!-- 主頁面深海螢光玻璃（DESIGN.md 第六十九節）：只作用在主選單，疊在深海螢光上面，只在 <body> 有 theme-menu 時生效。還原：拿掉 body 的 theme-menu（或刪掉這行）；?theme=deep 臨時比較 -->
+  <link rel="stylesheet" href="theme-menu.css?v=20261209er">
+</head>
+<body class="screen-menu theme-glass theme-deepsea theme-menu">
+  <!-- 頁面背景層（固定在畫面後面；各章背景見 style.css .page-bg） -->
+  <div class="page-bg" aria-hidden="true"></div>
+  <!-- 遠方生物剪影（在頁面背景之上、所有介面之下，不攔截操作；DESIGN.md 第五十節） -->
+  <canvas id="bgSwimmers" class="bg-swimmers" aria-hidden="true"></canvas>
+  <!-- 主選單中、遠景泡泡（DESIGN.md 第八十節）：依視差（第七十八節）位在面板後方 → z-index 0，畫在背景與剪影之上、面板（.app，z-index 1）之下，
+       --sl／--sr：面板左／右兩側空白的比例跑道（第八十一節，不會被面板遮住）。樣式、動畫、視差與前景泡泡共用，不攔截任何操作 -->
+  <div class="fg-bubbles fg-back" aria-hidden="true">
+    <span class="fg-bubble m" style="--sl:0.85;--s:27px;--b:1.6px;--o:0.48;--t:28s;--d:-6s;--sw:10px"><b><i></i></b></span>
+    <span class="fg-bubble m" style="--sr:0.38;--s:22px;--b:1.5px;--o:0.48;--t:31s;--d:-20s;--sw:8px"><b><i></i></b></span>
+    <span class="fg-bubble m" style="--x:104%;--y0:62%;--ry:62vh;--dx:-8vw;--s:29px;--b:1.7px;--o:0.44;--t:19s;--d:-12s;--sw:10px"><b><i></i></b></span>
+    <span class="fg-bubble m" style="--x:17%;--s:18px;--b:1.6px;--o:0.46;--t:33s;--d:-25s;--sw:8px"><b><i></i></b></span>
+    <span class="fg-bubble f" style="--sl:0.3;--s:9px;--b:1.8px;--o:0.32;--t:66s;--d:-8s;--sw:5px"><b><i></i></b></span>
+    <span class="fg-bubble f" style="--sr:0.6;--s:7px;--b:1.7px;--o:0.30;--t:70s;--d:-30s;--sw:4px"><b><i></i></b></span>
+    <span class="fg-bubble f" style="--x:4%;--s:11px;--b:2px;--o:0.28;--t:64s;--d:-18s;--sw:5px"><b><i></i></b></span>
+    <span class="fg-bubble f" style="--x:101.5%;--y0:80%;--ry:80vh;--dx:-5vw;--s:7px;--b:1.8px;--o:0.30;--t:54s;--d:-2s;--sw:4px"><b><i></i></b></span>
+    <span class="fg-bubble f" style="--x:12%;--s:8px;--b:1.9px;--o:0.26;--t:72s;--d:-36s;--sw:4px"><b><i></i></b></span>
+  </div>
+  <!-- 主選單前景漂浮泡泡（DESIGN.md 第七十節）：三層景深的前景，固定在畫面上、在面板前方（z-index 2），不攔截任何操作；
+       只放近景泡泡 n（中、遠景在上方的 .fg-back，第八十節）。只在主選單＋theme-menu 顯示，減少動態效果時隱藏 -->
+  <div class="fg-bubbles" aria-hidden="true">
+    <!-- --px：面板跑道（相對主選單面板欄位的寬度比例，一定會經過面板前方）；--x：背景跑道（相對整個視窗）；--dx 斜向漂移、--y0／--ry 從側邊中途進入（第七十五節） -->
+    <span class="fg-bubble n" style="--px:0.30;--s:73px;--b:1.2px;--o:0.52;--t:21.4s;--d:-3s;--sw:16px"><b><i></i></b></span>
+    <span class="fg-bubble n" style="--px:0.74;--s:64px;--b:1.1px;--o:0.54;--t:21s;--d:-14s;--sw:14px"><b><i></i></b></span>
+    <span class="fg-bubble n" style="--x:-4%;--dx:11vw;--s:80px;--b:1.3px;--o:0.42;--t:21.5s;--d:-9s;--sw:18px"><b><i></i></b></span>
+  </div>
+  <main class="app">
+    <h1 class="title">海洋三消大冒險</h1>
+
+    <!-- 音效／音樂開關（主選單與戰鬥畫面共用） -->
+    <div class="audio-toggles">
+      <button id="sfxBtn" class="btn on">🔊 音效</button>
+      <button id="musicBtn" class="btn on">🎵 音樂</button>
+      <button id="volBtn" class="btn" aria-expanded="false" aria-controls="volPanel">⚙ 音量</button>
+      <!-- 海洋生物圖鑑入口（DESIGN.md 第五十九節）：只在主選單顯示；有可解鎖的怪物時右上角出現數字 -->
+      <button id="codexBtn" class="btn codex-top-btn" type="button">📖 圖鑑<span class="codex-badge" hidden></span></button>
+      <!-- 手機：聲音還沒被瀏覽器允許播放時，畫面下方浮出這顆按鈕；點一下就開啟聲音，之後自動消失 -->
+      <button id="audioUnlock" class="btn audio-unlock" hidden>🔊 點我開啟聲音</button>
+      <!-- 音量設定面板：背景音樂、遊戲音效兩個獨立滑桿（0%～100%），拖動時立即生效並自動保存 -->
+      <div id="volPanel" class="vol-panel" hidden>
+        <label class="vol-row"><span class="vol-name">🎵 背景音樂</span><input id="musicVol" type="range" min="0" max="100" step="1" value="70"><output id="musicVolText" for="musicVol">70%</output></label>
+        <label class="vol-row"><span class="vol-name">🔊 遊戲音效</span><input id="sfxVol" type="range" min="0" max="100" step="1" value="80"><output id="sfxVolText" for="sfxVol">80%</output></label>
+      </div>
+    </div>
+
+    <!-- ===== 主選單：章節關卡與生物升級商店 ===== -->
+    <section id="menuScreen" class="menu-screen">
+      <!-- 資源資訊（DESIGN.md 第六十六節）：總星數在「選擇關卡」標題列右側，金幣在「生物升級」標題列右側 -->
+      <h2 class="menu-heading">選擇關卡<span class="menu-res" title="總星數"><span class="menu-res-label">總星數</span><span id="menuStars" class="menu-res-value">0</span></span></h2>
+      <div id="chapterList" class="chapter-list"></div>
+
+      <!-- 生物升級區：標題列（含金幣）捲到畫面上緣時固定住，整個升級區都看得到金幣 -->
+      <div class="shop-section">
+      <div class="shop-sentinel" aria-hidden="true"></div>
+      <h2 class="menu-heading shop-heading">生物升級<span class="menu-res" title="持有金幣"><span class="menu-res-label">金幣</span><span id="menuCoins" class="menu-res-value">0</span></span></h2>
+      <div id="shopList" class="shop-list"></div>
+      </div>
+
+      <div class="menu-footer">
+        <button id="resetSaveBtn" class="btn">清除存檔</button>
+      </div>
+    </section>
+
+    <!-- ===== 戰鬥畫面 ===== -->
+    <section id="gameScreen" class="game-screen" hidden>
+      <!-- 上方資訊：關卡、計時、金幣 -->
+      <section class="hud">
+        <div class="stat"><span class="label">關卡</span><span id="levelLabel" class="value">第 1 章 1-1</span></div>
+        <div class="stat timer-stat">
+          <span class="label">時間</span>
+          <div class="timer-row">
+            <span id="timer" class="value">0:00</span>
+            <!-- 即時星級預覽：現在立刻通關可得幾顆星（只是預覽，最終星數由通關判定決定） -->
+            <span id="starPreview" class="star-preview" title="現在通關可得的星數"><i class="pstar">★</i><i class="pstar">★</i><i class="pstar">★</i></span>
+          </div>
+        </div>
+        <div class="stat"><span class="label">金幣</span><span id="coins" class="value">0</span></div>
+      </section>
+
+      <!-- 怪物區與怪物總血量 -->
+      <section class="battle">
+        <canvas id="monsterCanvas" class="monster-canvas" width="520" height="170"></canvas>
+        <div class="hpbar monster-hp">
+          <div id="monsterHpBuffer" class="hpbuffer"></div>
+          <div id="monsterHpBar" class="hpfill"></div>
+          <span id="monsterHpText" class="hptext">0 / 0</span>
+        </div>
+      </section>
+
+      <div class="board-wrap">
+        <canvas id="board"></canvas>
+        <!-- 對話框：開場劇情與新手教學（開著時暫停操作與計時） -->
+        <div id="dialog" class="dialog" hidden>
+          <div class="dialog-card">
+            <canvas id="dialogIcon" class="dialog-icon" width="72" height="72"></canvas>
+            <div class="dialog-body">
+              <div id="dialogName" class="dialog-name"></div>
+              <div id="dialogText" class="dialog-text"></div>
+            </div>
+            <button id="dialogOk" class="btn primary dialog-ok">✔</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 玩家血量與增益（棋盤正下方） -->
+      <section class="player">
+        <div class="hpbar player-hp">
+          <div id="playerHpBar" class="hpfill"></div>
+          <span id="playerHpText" class="hptext">100 / 100</span>
+        </div>
+        <div class="buffs">
+          <span class="buff def">防禦 <b id="defText">0</b></span>
+          <span class="buff eva">迴避 <b id="evaText">0%</b></span>
+        </div>
+      </section>
+
+      <section class="controls">
+        <button id="menuBtn" class="btn">主選單</button>
+        <button id="restartBtn" class="btn">重新開始本關</button>
+        <!-- 暫停（第六十三節，原本的「除錯模式」位置）；除錯模式改成開發用，網址加 ?debug=1 才顯示 -->
+        <button id="pauseBtn" class="btn pause-btn" type="button">⏸ 暫停</button>
+        <button id="debugBtn" class="btn" type="button" hidden>除錯模式</button>
+      </section>
+
+      <section id="debugPanel" class="debug-panel">
+        <pre id="debugLog"></pre>
+      </section>
+
+      <p class="howto">點一隻海洋生物再點相鄰的生物，或直接拖曳交換。橫或直連成 3 個以上就會消除，並攻擊怪物或幫自己加防禦、迴避。</p>
+    </section>
+  </main>
+  <!-- 低血量紅色光暈（DESIGN.md 第四十四節）：放在 .app 外面，.app 受擊震動時才不會框住它；不擋點擊 -->
+  <div id="dangerGlow" class="danger-glow" aria-hidden="true"></div>
+  <!-- 結算面板：放在最外層，暗化遮罩才能蓋滿整個畫面（DESIGN.md 第五十節） -->
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <h2 id="overlayTitle"></h2>
+      <div id="overlayStars" class="stars"></div>
+      <div id="overlayText" class="overlay-text"></div>
+      <div class="overlay-buttons">
+        <button id="nextBtn" class="btn primary">下一關</button>
+        <button id="againBtn" class="btn">再試一次</button>
+        <button id="toMenuBtn" class="btn">回主選單</button>
+      </div>
+    </div>
+  </div>
+  <!-- 戰鬥暫停面板與二次確認（DESIGN.md 第六十三節）：暫停／返回主選單確認／重新開始確認共用同一個面板，按鈕由 game.js 依狀態產生 -->
+  <div id="pausePanel" class="pause-overlay" hidden>
+    <div class="pause-box" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseText">
+      <h2 id="pauseTitle"></h2>
+      <p id="pauseText" class="pause-text"></p>
+      <div id="pauseBtns" class="pause-btns"></div>
+    </div>
+  </div>
+  <!-- 海洋生物圖鑑（DESIGN.md 第五十九節）：主畫面（收藏進度＋各章怪物卡片）與詳細頁 -->
+  <div id="codexPanel" class="codex-overlay" hidden>
+    <div class="codex-box" role="dialog" aria-modal="true" aria-labelledby="codexTitle">
+      <div class="codex-head">
+        <h2 id="codexTitle">📖 海洋生物圖鑑</h2>
+        <div class="codex-head-btns">
+          <button id="codexClose" class="btn codex-close" type="button" aria-label="關閉圖鑑">✕</button>
+        </div>
+      </div>
+      <div class="codex-progress">
+        <div class="codex-stat"><span>已發現</span><b id="codexSeen">0</b></div>
+        <div class="codex-stat"><span>已解鎖</span><b id="codexUnlocked">0</b></div>
+        <div class="codex-stat"><span>尚未遇見</span><b id="codexUnseen">0</b></div>
+        <div class="codex-stat"><span>金幣</span><b id="codexCoins">0</b></div>
+      </div>
+      <div class="codex-body">
+        <div id="codexGrid" class="codex-grid"></div>
+        <div id="codexDetail" class="codex-detail" hidden>
+          <div class="codex-detail-main">
+            <div class="codex-detail-pic"><canvas id="codexDetailPic"></canvas></div>
+            <div class="codex-detail-head">
+              <h3 id="codexDetailName"></h3>
+              <div id="codexDetailTags" class="codex-tags"></div>
+            </div>
+          </div>
+          <div id="codexDetailInfo" class="codex-info"></div>
+          <div id="codexDetailAction" class="codex-action"></div>
+        </div>
+      </div>
+      <!-- 詳細頁才顯示：面板右下角的「返回圖鑑」（固定在面板底部，內容捲動時也看得到） -->
+      <div id="codexFoot" class="codex-foot" hidden>
+        <button id="codexBack" class="btn codex-back" type="button">◀ 返回圖鑑</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="diveFx" class="dive-fx" aria-hidden="true" hidden></canvas>
+
+  <script src="art.js?v=20261209er"></script>
+  <script src="audio.js?v=20261209er"></script>
+  <script src="game.js?v=20261209er"></script>
+</body>
+</html>
