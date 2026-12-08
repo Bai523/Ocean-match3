@@ -1,0 +1,1618 @@
+/* style.css — 美術負責的檔案：頁面配色、字體、按鈕、HUD、結算畫面（海洋主題） */
+
+* { box-sizing: border-box; }
+
+html { background: #062a52; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  color: #fff;
+  display: flex;
+  justify-content: center;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* 頁面背景層（效能：手機卡頓優化）：
+   原本背景直接畫在 body 上、用 background-attachment: fixed 固定在畫面；手機瀏覽器處理 fixed 背景很吃效能（捲動時要一直重畫）。
+   改成畫在一個 position: fixed、蓋滿畫面的獨立元素 .page-bg 上（z-index −1，在所有內容後面），捲動時只要平移、不用重畫，
+   看起來和原本一樣（圖片一樣貼齊畫面底部、不跟著捲動）。各章／王座廳的背景規則都改成指定 .page-bg */
+.page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* 海底沙地與珊瑚 + 由淺到深的海水 */
+  background:
+    url("assets/seabed.svg?v=2") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #2bb6d8 0%, #157aa8 30%, #0b4a80 65%, #062a52 100%);
+}
+
+/* 主選單海底背景捲動（第六十一節；第七十九節 24px → 100px）：背景層往下多延伸 100px（剛進主選單時沙地下段在畫面外），
+   視窗捲到底時往上移 100px、沙地完整露出。--menu-scroll（0～1）由 game.js menuBgScroll 依捲動進度設定；
+   只用 transform（GPU 合成、不重畫），不攔截操作；戰鬥畫面不受影響；減少動態效果時停用 */
+body.screen-menu > .page-bg {
+  bottom: -100px;
+  transform: translate3d(0, calc(var(--menu-scroll, 0) * -100px), 0);
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.screen-menu > .page-bg { bottom: 0; transform: none; }
+}
+/* 第九十三節：支援捲動時間軸的瀏覽器，背景捲動改由合成器處理（和頁面捲動、前景泡泡同一格更新），
+   game.js 不再每格寫 --menu-scroll。預設範圍＝0～可捲動最大值，進度＝scrollY ÷ 最大值，和原本 menuBgScroll 的算法相同。
+   （原本手機主執行緒落後時，全螢幕背景會晚一格、一小段一小段移動，和合成器移動的泡泡對照起來就是滑動時的抽動） */
+@keyframes menuBgPar {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -100px, 0); }
+}
+@supports (animation-timeline: scroll()) and (animation-range: 0px 1px) {
+  body.screen-menu > .page-bg {
+    animation: menuBgPar linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.screen-menu > .page-bg { animation: none; }
+}
+
+/* 從水面斜照下來的光線 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -10% -20% 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(105deg,
+    rgba(255, 255, 255, 0.07) 0 50px,
+    rgba(255, 255, 255, 0) 50px 140px,
+    rgba(255, 255, 255, 0.05) 140px 170px,
+    rgba(255, 255, 255, 0) 170px 260px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.4) 45%, transparent 75%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.4) 45%, transparent 75%);
+  animation: rays 9s ease-in-out infinite alternate;
+}
+@keyframes rays {
+  from { transform: translateX(-30px) skewX(-2deg); }
+  to   { transform: translateX(30px) skewX(2deg); }
+}
+
+/* 慢慢往上飄的泡泡 */
+/* 效能（手機卡頓優化）：原本動畫改的是 background-position，每一格都要重畫整個畫面；
+   改成把泡泡層往上多拉一格高（640px），用 transform 往上移一格，交給 GPU 合成、不用重畫，看起來一樣 */
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100% + 640px);
+  will-change: transform;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 8% 20%, rgba(255,255,255,0.55) 0 3px, rgba(255,255,255,0) 4px),
+    radial-gradient(circle at 15% 60%, rgba(255,255,255,0.4) 0 5px, rgba(255,255,255,0) 6px),
+    radial-gradient(circle at 40% 85%, rgba(255,255,255,0.45) 0 4px, rgba(255,255,255,0) 5px),
+    radial-gradient(circle at 72% 35%, rgba(255,255,255,0.5) 0 3px, rgba(255,255,255,0) 4px),
+    radial-gradient(circle at 88% 70%, rgba(255,255,255,0.4) 0 6px, rgba(255,255,255,0) 7px),
+    radial-gradient(circle at 60% 10%, rgba(255,255,255,0.35) 0 2px, rgba(255,255,255,0) 3px);
+  background-size: 420px 640px;
+  animation: bubbles 16s linear infinite;
+}
+@keyframes bubbles {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-640px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after { animation: none; }
+}
+
+/* 每章的頁面背景（game.js 進入關卡時設定 body[data-ch]；主選單與第 1 章用上面的珊瑚礁） */
+body[data-ch="2"] > .page-bg { /* 海藻森林海域 */
+  background:
+    url("assets/bg-ch2.svg") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #5fd0a8 0%, #249682 35%, #12645e 70%, #073a3a 100%);
+}
+body[data-ch="3"] > .page-bg { /* 沉船遺跡 */
+  background:
+    url("assets/bg-ch3.svg") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #4a9ab0 0%, #2a6a84 35%, #183f56 70%, #0c2636 100%);
+}
+body[data-ch="4"] > .page-bg { /* 深海水母海域 */
+  background:
+    url("assets/bg-ch4.svg") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #1d3a80 0%, #141f58 40%, #0b0f38 75%, #05061c 100%);
+}
+body[data-ch="5"] > .page-bg { /* 極地冰海 */
+  background:
+    url("assets/bg-ch5.svg") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #8fd8f0 0%, #62b6dc 30%, #2f80b4 68%, #144a7a 100%);
+}
+body[data-ch="6"] > .page-bg { /* 鯊魚軍事要塞 */
+  background:
+    url("assets/bg-ch6.svg") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #4f86a0 0%, #2c5670 38%, #18334a 72%, #0c1c2a 100%);
+}
+body[data-ch="7"] > .page-bg { /* 鯊魚王的深海城堡 */
+  background:
+    url("assets/bg-ch7.svg") center bottom / 1000px auto repeat-x,
+    linear-gradient(180deg, #45307e 0%, #271a56 40%, #160f36 75%, #0a0620 100%);
+}
+/* 7-7 鯊魚王最終戰：整頁換成城堡內部的王座廳（game.js 設定 body[data-bg]，蓋過章節背景） */
+body[data-ch][data-bg="throne"] > .page-bg {
+  background:
+    url("assets/bg-throne-top.svg") left top / 400px 60px repeat-x,
+    /* 左右兩根完整的石柱：貼在拱窗外側，畫面太窄時靠著畫面邊緣，永遠不會被切一半 */
+    url("assets/bg-throne-pillar.svg") max(0px, calc(50% - 505px)) bottom / 110px 1600px no-repeat,
+    url("assets/bg-throne-pillar.svg") min(100%, calc(50% + 505px)) bottom / 110px 1600px no-repeat,
+    url("assets/bg-throne.svg") center bottom / 1000px auto repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'%3E%3Cpath d='M0 0.5H80M0 20.5H80M40 0V20M0 20V40M80 20V40' stroke='%23100a22' stroke-opacity='0.45' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") left top / 80px 40px repeat,
+    radial-gradient(ellipse at 50% 35%, rgba(200, 120, 255, 0.28), rgba(200, 120, 255, 0) 60%),
+    linear-gradient(180deg, #2a1d4e 0%, #3a2a62 50%, #22183e 100%);
+}
+body[data-bg="throne"]::before { opacity: 0; } /* 室內沒有從水面照下來的光束 */
+body[data-bg="throne"]::after { opacity: 0.35; } /* 泡泡變少變淡 */
+
+/* 深海與城堡幾乎照不到陽光：光束變淡；冰海光線較亮 */
+body[data-ch="4"]::before, body[data-ch="7"]::before { opacity: 0.25; }
+body[data-ch="6"]::before { opacity: 0.55; }
+body[data-ch="5"]::before { filter: brightness(1.4); }
+
+.app {
+  position: relative;
+  z-index: 1;
+  width: min(94vw, 520px);
+  padding: 16px 0 32px;
+}
+
+.title {
+  margin: 4px 0 12px;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-shadow: 0 3px 0 #0b2547, 0 0 18px rgba(150, 240, 255, 0.7);
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.stat {
+  background: rgba(6, 50, 95, 0.45);
+  border: 1px solid rgba(160, 240, 255, 0.35);
+  border-radius: 14px;
+  padding: 6px 8px;
+  text-align: center;
+  backdrop-filter: blur(4px);
+}
+.stat .label { display: block; font-size: 12px; color: #bff3ff; }
+.stat .value { font-size: 22px; font-weight: 800; text-shadow: 0 2px 0 #0b2547; }
+
+/* ---- 計時器旁的即時星級預覽 ---- */
+.timer-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.star-preview {
+  display: inline-flex; gap: 1px;
+  padding: 1px 6px; border-radius: 10px;
+  background: rgba(2, 25, 55, 0.45);
+  border: 1px solid rgba(160, 240, 255, 0.2);
+}
+.pstar {
+  font-style: normal; font-size: 17px; line-height: 1;
+  color: #ffd23d;
+  text-shadow: 0 1px 0 #a86a00, 0 0 8px rgba(255, 210, 61, 0.75);
+  display: inline-block;
+  transition: color 0.8s ease, text-shadow 0.8s ease, opacity 0.8s ease;
+}
+.pstar.off {
+  color: #4f7398; opacity: 0.55;
+  text-shadow: 0 1px 0 #0b2547;
+}
+.pstar.pop { animation: pstarPop 0.6s ease-out; }
+@keyframes pstarPop {
+  0%   { transform: scale(0.6); text-shadow: 0 0 0 rgba(255, 240, 180, 0); }
+  45%  { transform: scale(1.35); text-shadow: 0 1px 0 #a86a00, 0 0 16px #fff3b0, 0 0 26px rgba(255, 210, 61, 0.9); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pstar.pop { animation: none; }
+}
+
+.progress {
+  height: 12px;
+  margin: 10px 0 12px;
+  background: rgba(0, 30, 70, 0.45);
+  border: 1px solid rgba(160, 240, 255, 0.3);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #5ef0ff, #ffd23d 70%, #ff8c1f);
+  box-shadow: 0 0 10px rgba(94, 240, 255, 0.7);
+  transition: width 0.3s ease;
+}
+
+.board-wrap { position: relative; }
+#board {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 25, 55, 0.7);
+  border-radius: 16px;
+}
+.overlay.show { display: flex; }
+.panel {
+  background: linear-gradient(180deg, #ffffff 0%, #e3f7ff 100%);
+  color: #0b2547;
+  border: 3px solid #8fe3ff;
+  border-radius: 22px;
+  padding: 24px 32px;
+  text-align: center;
+  box-shadow: 0 10px 40px rgba(0, 10, 40, 0.5), inset 0 -6px 0 rgba(120, 210, 240, 0.35);
+}
+.panel h2 { margin: 0 0 6px; font-size: 28px; }
+.stars {
+  font-size: 40px;
+  color: #ffb800;
+  letter-spacing: 4px;
+  min-height: 8px;
+  text-shadow: 0 2px 0 #c47a00;
+}
+.panel p { line-height: 1.6; }
+
+/* ---- 對話框：開場劇情與新手教學 ---- */
+.dialog {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 12px 18px;
+  background: rgba(3, 25, 55, 0.45);
+  border-radius: 16px;
+}
+.dialog[hidden] { display: none; }
+.dialog.tutorial { align-items: center; }
+/* 消除途中的生物介紹：避開即將消除的組合（放在棋盤上緣或下緣），背景只稍微變暗，讓玩家還看得到組合 */
+.dialog.tutorial.match-intro { background: rgba(3, 25, 55, 0.18); }
+.dialog.tutorial.place-top { align-items: flex-start; padding-top: 12px; }
+.dialog.tutorial.place-bottom { align-items: flex-end; }
+.dialog-card {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; max-width: 470px;
+  background: linear-gradient(180deg, #ffffff 0%, #e3f7ff 100%);
+  color: #0b2547;
+  border: 3px solid #8fe3ff;
+  border-radius: 20px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(0, 10, 40, 0.5), inset 0 -5px 0 rgba(120, 210, 240, 0.35);
+}
+.dialog-card.pop { animation: dialogPop 0.32s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes dialogPop { from { transform: scale(0.85) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dialog-icon {
+  flex: 0 0 auto; width: 72px; height: 72px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, #e9fbff, #bfe9fb);
+  border: 2px solid #8fe3ff;
+}
+.dialog-icon[hidden] { display: none; }
+.dialog-icon.qq { background: transparent; border-color: transparent; } /* QQ 頭像的外環畫在頭像圖裡（第五十五節） */
+.dialog-body { flex: 1 1 auto; text-align: left; min-width: 0; }
+.dialog-name { font-weight: 900; font-size: 18px; color: #1572b8; margin-bottom: 2px; }
+.dialog-text { font-size: 17px; line-height: 1.5; }
+.dialog-text small { color: #4a6a88; font-size: 13px; }
+.dialog-qq { margin-top: 6px; font-size: 14px; color: #1572b8; font-weight: 700; }
+.dialog-ok { flex: 0 0 auto; min-width: 52px; font-size: 20px; padding: 8px 12px; }
+
+/* ---- 關卡開場劇情演出（DESIGN.md 第五十四節）：只作用在劇情頁 .dialog.story，新手教學（.dialog.tutorial）不變 ---- */
+/* 背景：棋盤柔和變暗（中間較亮、四周較暗），開場時淡入；結束時整個淡出 */
+.dialog.story {
+  background: radial-gradient(ellipse 90% 75% at 50% 60%, rgba(3, 25, 55, 0.28), rgba(3, 25, 55, 0.6));
+  cursor: pointer;
+  padding-bottom: 14px;
+}
+.dialog.story.enter { animation: storyDim 0.45s ease-out both; }
+.dialog.story.closing { animation: storyOut var(--story-fade, 0.3s) ease-in both; pointer-events: none; }
+@keyframes storyDim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes storyOut { to { opacity: 0; } }
+/* 少量漂浮氣泡（3 顆，緩慢往上） */
+.dialog.story::before, .dialog.story::after {
+  content: ""; position: absolute; bottom: 30%; width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid rgba(220, 250, 255, 0.55); background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 60%);
+  animation: storyBubble 6s ease-in infinite; pointer-events: none;
+}
+.dialog.story::before { left: 18%; }
+.dialog.story::after { left: 78%; width: 7px; height: 7px; animation-delay: 2.6s; animation-duration: 7s; }
+@keyframes storyBubble { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(-160px); opacity: 0; } }
+
+/* 對話框分區排版（第五十四節，製作人修正：名稱不得遮擋台詞）：
+   - 頭像整個站在對話框上方（不伸進對話框），不佔用文字區。
+   - 對話框內由上到下是正常排版流程：① 角色名稱列（獨立一列）→ 8px 間距 → ② 台詞。名稱不用絕對定位，不會蓋到台詞。 */
+.dialog.story .dialog-card { position: relative; padding: 12px 16px 14px; margin-top: 98px; }
+.dialog.story .dialog-card.pop { animation: storyCardIn 0.35s cubic-bezier(.25, 1.25, .5, 1) both; }
+@keyframes storyCardIn { from { transform: translateY(14px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.dialog.story .dialog-icon {
+  position: absolute; left: 12px; bottom: calc(100% + 4px);
+  width: 92px; height: 92px; border-radius: 50%;
+  animation: storyFloat 3.2s ease-in-out infinite; /* 待機：緩慢上下浮動 */
+}
+.dialog.story .dialog-icon.enter { animation: storyIconIn 0.45s ease-out both, storyFloat 3.2s ease-in-out 0.45s infinite; } /* 登場：淡入＋輕微游進 */
+@keyframes storyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes storyIconIn { from { transform: translateX(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* ① 角色名稱列：小型圓角標籤，寬度跟著名稱長短（過長時在標籤內換行，不超出對話框） */
+.dialog.story .dialog-name {
+  display: table; /* 獨佔一列、寬度貼合文字 */
+  max-width: 100%;
+  margin: 0 0 8px;
+  padding: 2px 12px; border-radius: 999px; font-size: 14px; line-height: 1.5;
+  color: #fff; background: #1f8fc9; border: 1.5px solid #ffffff; box-shadow: 0 2px 6px rgba(0, 20, 50, 0.3);
+  white-space: normal; overflow-wrap: anywhere;
+}
+.dialog.story .dialog-name:empty { display: none; }
+/* ② 台詞 */
+.dialog.story .dialog-body { padding-left: 2px; }
+.dialog.story .dialog-text { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+.dialog.story.narration .dialog-text { text-align: center; font-style: normal; color: #2a4f6e; } /* 旁白：置中 */
+.dialog.story .dialog-body.swap { animation: storyTextIn 0.25s ease-out both; } /* 換句：文字平順淡入（對話框不重新彈出） */
+@keyframes storyTextIn { from { opacity: 0.2; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+/* 點擊提示：文字顯示完整後，繼續按鈕輕輕上下浮動；顯示中按鈕稍微變淡 */
+.dialog.story .dialog-ok { transition: opacity 0.2s; }
+.dialog.story:not(.ready) .dialog-ok { opacity: 0.55; }
+.dialog.story.ready .dialog-ok { animation: storyHint 1.4s ease-in-out infinite; }
+@keyframes storyHint { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (max-width: 420px) {
+  .dialog.story .dialog-card { margin-top: 84px; padding: 10px 12px 12px; gap: 8px; }
+  .dialog.story .dialog-icon { width: 78px; height: 78px; left: 8px; }
+  .dialog.story .dialog-name { font-size: 13px; margin-bottom: 6px; }
+  .dialog.story .dialog-text { font-size: 16px; }
+}
+
+/* ---- 通關頒獎：星星逐顆降落 ---- */
+#overlayText, .overlay-buttons { transition: opacity 0.4s ease; }
+.panel.awarding #overlayText, .panel.awarding .overlay-buttons { opacity: 0; pointer-events: none; }
+.stars .ostar {
+  position: relative;
+  display: inline-block;
+  margin: 0 2px;
+  color: #ffb800;
+  text-shadow: 0 2px 0 #c47a00;
+}
+.stars .ostar.empty { color: #b9d3e4; text-shadow: 0 2px 0 #8aa9bf; opacity: 0.7; }
+.stars .ostar.pending { opacity: 0; }
+.stars .ostar.drop { animation: ostarDrop var(--drop, 0.45s) cubic-bezier(.45, 0, .7, 1) both; }
+@keyframes ostarDrop {
+  0%   { transform: translateY(-170px) scale(0.75) rotate(-25deg); opacity: 0; }
+  15%  { opacity: 1; }
+  70%  { transform: translateY(0) scale(1.18, 0.86) rotate(0deg); }   /* 落地壓扁 */
+  85%  { transform: translateY(-8px) scale(0.96, 1.05); }             /* 回彈 */
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.stars .ostar.landed {
+  text-shadow: 0 2px 0 #c47a00, 0 0 14px rgba(255, 215, 90, 0.95);
+}
+/* 落地光芒：一圈金色光環往外擴散 */
+.stars .ostar.landed::after {
+  content: "";
+  position: absolute; left: 50%; top: 50%;
+  width: 1.4em; height: 1.4em; margin: -0.7em 0 0 -0.7em;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 220, 110, 0.9);
+  box-shadow: 0 0 16px rgba(255, 220, 110, 0.8), inset 0 0 12px rgba(150, 235, 255, 0.6);
+  animation: ostarRing 0.6s ease-out forwards;
+  pointer-events: none;
+}
+.stars .ostar.final { animation: ostarDrop var(--drop, 0.45s) cubic-bezier(.45, 0, .7, 1) both, ostarFinal 1.6s 0.45s ease-in-out infinite; }
+.stars .ostar.final::after { animation-duration: 0.85s; border-width: 4px; }
+@keyframes ostarRing {
+  from { transform: scale(0.4); opacity: 1; }
+  to   { transform: scale(2.1); opacity: 0; }
+}
+@keyframes ostarFinal {
+  0%, 100% { text-shadow: 0 2px 0 #c47a00, 0 0 14px rgba(255, 215, 90, 0.9); }
+  50%      { text-shadow: 0 2px 0 #c47a00, 0 0 26px rgba(255, 235, 140, 1), 0 0 40px rgba(140, 230, 255, 0.7); }
+}
+/* 落地時冒出的小氣泡 */
+.ostar-bubble {
+  position: absolute; bottom: 20%;
+  width: var(--size, 7px); height: var(--size, 7px);
+  border-radius: 50%;
+  border: 1.5px solid rgba(90, 190, 240, 0.9);
+  background: rgba(200, 245, 255, 0.5);
+  animation: ostarBubble 0.9s ease-out both;
+  pointer-events: none;
+}
+@keyframes ostarBubble {
+  from { transform: translateY(0); opacity: 0.9; }
+  to   { transform: translateY(-46px) translateX(4px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stars .ostar.drop, .stars .ostar.final { animation: none; }
+  .stars .ostar.landed::after, .ostar-bubble { display: none; }
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.btn {
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid rgba(160, 240, 255, 0.4);
+  border-radius: 999px;
+  padding: 9px 20px;
+  background: rgba(6, 50, 95, 0.5);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.btn:hover { background: rgba(20, 110, 170, 0.6); }
+.btn:active { transform: translateY(1px); }
+.btn.on { background: #00b8cc; border-color: #9ff6ff; }
+.btn.primary { background: #ff7a59; border-color: #ffb39f; color: #fff; box-shadow: 0 3px 0 #c24d33; }
+.btn.primary:hover { background: #ff8f73; }
+
+/* 音量設定（⚙ 音量）：在音效／音樂開關下方展開的小面板，沿用按鈕的半透明深藍＋淺青邊框風格 */
+.audio-toggles { position: relative; }
+.vol-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(6, 40, 80, 0.94);
+  border: 1px solid rgba(160, 240, 255, 0.5);
+  box-shadow: 0 8px 20px rgba(0, 15, 40, 0.5);
+  display: grid;
+  gap: 10px;
+}
+.vol-panel[hidden] { display: none; }
+/* 手機「點我開啟聲音」：固定在畫面下方中間、會輕輕跳動提醒（聲音開始播放後自動隱藏） */
+.audio-unlock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 12px 24px;
+  font-size: 16px;
+  background: #ff7a59;
+  border-color: #ffb39f;
+  box-shadow: 0 4px 0 #c24d33, 0 8px 20px rgba(0, 15, 40, 0.45);
+  animation: unlockBob 1.4s ease-in-out infinite;
+}
+.audio-unlock[hidden] { display: none; }
+.audio-unlock:hover { background: #ff8f73; }
+@keyframes unlockBob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+.vol-row { display: grid; grid-template-columns: auto 1fr 3.2em; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+.vol-row output { text-align: right; font-variant-numeric: tabular-nums; color: #9ff6ff; }
+.vol-row input[type="range"] { width: 100%; accent-color: #00b8cc; cursor: pointer; }
+.vol-row input[type="range"]:disabled { cursor: default; opacity: 0.5; }
+
+.debug-panel { display: none; margin-top: 12px; }
+.debug-panel.show { display: block; }
+#debugLog {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  background: rgba(0, 20, 50, 0.55);
+  border: 1px solid rgba(160, 240, 255, 0.25);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.howto {
+  text-align: center;
+  font-size: 13px;
+  color: #d6f6ff;
+  opacity: 0.85;
+  margin: 14px auto 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(3, 25, 55, 0.55);
+  text-shadow: 0 1px 2px #0b2547;
+}
+
+/* ===================== 打怪第一階段 ===================== */
+
+/* 上方資訊列：關卡、計時、金幣 */
+#levelLabel { font-size: 18px; }
+#timer::before,
+#coins::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 6px;
+  vertical-align: -0.05em;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+#timer::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='11' r='7.5' fill='%23e3f7ff' stroke='%230b2547' stroke-width='2'/%3E%3Cpath d='M10 6v5l3 2' fill='none' stroke='%230b2547' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='8' y='0.5' width='4' height='3' rx='1' fill='%230b2547'/%3E%3C/svg%3E");
+}
+#coins::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='%23ffc928' stroke='%238a5a00' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.5' fill='none' stroke='%23fff6b0' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+#coins { color: #ffe066; }
+
+/* 怪物區 */
+.battle { margin-top: 10px; }
+#monsterCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 520 / 170;
+  border-radius: 16px;
+  border: 2px solid rgba(150, 235, 255, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 15, 40, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: #157aa8;
+}
+#monsterCanvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } /* 長按查看名稱時不跳出系統選單、不選取文字 */
+
+/* 長按敵人查看名稱（DESIGN.md 第五十二節）：名稱泡泡與游標／手指旁的狀態提示光點。
+   兩者都不攔截操作（pointer-events: none），位置由 game.js 每幀以 transform 設定。 */
+.peek-name, .peek-hint { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 45; opacity: 0; }
+.peek-name { transform-origin: 0 0; } /* 空間不夠時由 game.js 縮小（scale），以左上角為基準 */
+.peek-name {
+  padding: 4px 11px 5px;
+  border-radius: 999px;
+  background: rgba(8, 44, 70, 0.82);
+  border: 1.5px solid rgba(141, 224, 192, 0.85);
+  box-shadow: 0 0 10px rgba(141, 224, 192, 0.35), 0 3px 8px rgba(0, 15, 40, 0.4);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 20, 40, 0.6);
+  margin-top: 6px;
+  transition: opacity 0.18s ease, margin-top 0.22s ease;
+}
+.peek-name.show { opacity: 1; margin-top: 0; }
+.peek-hint { width: 0; height: 0; transition: opacity 0.18s ease; }
+.peek-hint.show { opacity: 1; }
+.peek-hint::before { /* 柔和薄荷綠光暈（呼吸） */
+  content: ''; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(185, 232, 213, 0.95) 0 22%, rgba(141, 224, 192, 0.55) 40%, rgba(101, 189, 170, 0) 72%);
+  animation: peekBreath 1.2s ease-in-out infinite;
+}
+.peek-hint .ring { /* 啟動時一次的擴散光圈 */
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
+  border: 1.5px solid rgba(141, 224, 192, 0.9); opacity: 0;
+}
+.peek-hint.pop .ring { animation: peekRing 0.5s ease-out; }
+.peek-hint .dot { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #e9fff6; box-shadow: 0 0 4px #8de0c0; animation: peekTwinkle 1.4s ease-in-out infinite; }
+.peek-hint .d1 { left: 11px; top: -8px; }
+.peek-hint .d2 { left: -12px; top: 5px; animation-delay: 0.45s; }
+.peek-hint .d3 { left: 6px; top: 11px; width: 3px; height: 3px; animation-delay: 0.9s; }
+@keyframes peekBreath { 0%, 100% { transform: scale(0.85); opacity: 0.75; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes peekRing { from { transform: scale(0.6); opacity: 0.95; } to { transform: scale(2.4); opacity: 0; } }
+@keyframes peekTwinkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } }
+
+/* 血量條（怪物總血量：紅；玩家：綠） */
+.hpbar {
+  position: relative;
+  height: 20px;
+  margin: 8px 0;
+  background: rgba(0, 20, 50, 0.6);
+  border: 2px solid #0b2547;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+/* 血條內的各層都絕對定位疊在一起：緩衝層（下）→ 實際血量（中）→ 標籤與文字（上） */
+.hpfill,
+.hpbuffer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  border-radius: 999px;
+}
+.hpfill {
+  z-index: 1;
+  transition: width 0.35s ease;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), inset 0 3px 0 rgba(255, 255, 255, 0.35);
+}
+/* 怪物血條的寬度由 game.js 每幀計算，不能有 transition（玩家血條保留） */
+#monsterHpBar, .monster-hp .hpfill {
+  transition: none;
+  background: linear-gradient(180deg, #ff8a7a, #e0283a);
+}
+#playerHpBar, .player-hp .hpfill { background: linear-gradient(180deg, #8ff7b0, #22b45e); }
+/* 緩衝層：淡黃白色，受擊後延遲追上實際血量 */
+.hpbuffer,
+#monsterHpBuffer {
+  z-index: 0;
+  transition: none;
+  background: linear-gradient(180deg, #fffbe0, #ffd98a);
+  box-shadow: inset 0 -3px 0 rgba(160, 100, 0, 0.18);
+}
+.hptext {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px #0b2547, 0 0 2px #0b2547;
+}
+.monster-hp::before,
+.player-hp::before {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  font-size: 11px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px #0b2547;
+}
+.monster-hp::before { content: "怪物"; }
+.player-hp::before { content: "我方"; }
+
+/* 玩家列（位於棋盤正下方）：玩家徽章 + 血量 + 防禦／迴避
+   用綠色系外框和怪物區（藍框畫面 + 紅色血條）區分 */
+.player {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(20, 110, 90, 0.55), rgba(8, 60, 70, 0.6));
+  border: 2px solid rgba(120, 240, 170, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 15, 40, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+/* 玩家徽章：綠色圓章裡一顆愛心 */
+.player::before {
+  content: "";
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #22b45e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 17.2S2.5 12.6 2.5 7.4A3.9 3.9 0 0 1 10 5.6a3.9 3.9 0 0 1 7.5 1.8c0 5.2-7.5 9.8-7.5 9.8z' fill='%23ffffff' stroke='%230b2547' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
+  border: 2px solid #0b2547;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 0 0 2px rgba(143, 247, 176, 0.45);
+}
+.player .hpbar { flex: 1; min-width: 0; margin: 0; }
+.player .buff { background: rgba(5, 45, 55, 0.7); border-color: rgba(120, 240, 170, 0.4); }
+/* 怪物血條加一圈淡紅外框，和綠色玩家列分開 */
+.monster-hp { border-color: #5a1020; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 120, 120, 0.35); }
+/* 頭目戰：總血量條改紫色系（功能與位置不變），標籤改成「頭目」 */
+.monster-hp.boss-hp {
+  border-color: #3a0f5c;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(210, 123, 255, 0.55), 0 0 10px rgba(178, 80, 255, 0.45);
+}
+.monster-hp.boss-hp #monsterHpBar { background: linear-gradient(180deg, #d9a2ff, #8a2be2 55%, #6a1fb8); }
+.monster-hp.boss-hp #monsterHpBuffer { background: linear-gradient(180deg, #fbefff, #e6b8ff); }
+.monster-hp.boss-hp::before { content: "頭目"; color: #f6e2ff; }
+
+/* 窄螢幕：玩家列精簡，不加高 */
+@media (max-width: 420px) {
+  .player { gap: 6px; padding: 4px 6px 4px 4px; }
+  .player::before { width: 24px; height: 24px; background-size: 15px; }
+  .player .buff { padding: 2px 7px 2px 4px; font-size: 11px; }
+  .player .buff b { font-size: 13px; }
+  .player .buff::before { width: 14px; height: 14px; }
+}
+.buffs { display: flex; gap: 6px; }
+.buff {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(6, 50, 95, 0.6);
+  border: 1px solid rgba(160, 240, 255, 0.35);
+  white-space: nowrap;
+}
+.buff b { font-size: 15px; }
+.buff::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+.buff.def::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.5 3 4v5c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5V4z' fill='%236cf0a0' stroke='%230b2547' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M10 4v12' stroke='%23ffffff' stroke-opacity='.6' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+.buff.eva::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 7c3-3 6 0 9-2s4-2 7 0M2 12c3-3 6 0 9-2s4-2 7 0M4 16.5c2.5-2 5 0 7.5-1.5s3.5-1.5 6 0' fill='none' stroke='%23d2a8ff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.buff.def b { color: #8ff7b0; }
+.buff.eva b { color: #e2c8ff; }
+
+/* 結算畫面按鈕 */
+.overlay-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.panel .btn:not(.primary) {
+  background: #e3f7ff;
+  color: #0b2547;
+  border-color: #8fe3ff;
+}
+.panel .btn:not(.primary):hover { background: #cdeffd; }
+#nextBtn::after { content: " ▶"; font-size: 0.8em; }
+
+/* 玩家被打：畫面震動 + 四周紅光閃一下 */
+body.player-hit .app { animation: hitShake 0.4s ease-out; }
+/* 紅光放在 html 上：.app 震動時有 transform，fixed 元素會被它框住 */
+html:has(> body.player-hit)::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  background: radial-gradient(ellipse at center, rgba(255, 0, 40, 0) 45%, rgba(255, 30, 60, 0.55) 100%);
+  animation: hitFlash 0.4s ease-out forwards;
+}
+@keyframes hitShake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-8px, 3px); }
+  30% { transform: translate(7px, -3px); }
+  45% { transform: translate(-5px, 2px); }
+  60% { transform: translate(4px, -1px); }
+  75% { transform: translate(-2px, 1px); }
+}
+@keyframes hitFlash {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.player-hit .app { animation: none; }
+}
+
+/* 低血量紅色光暈（DESIGN.md 第四十四節）：透明度與晃動由 game.js 每格畫面設定；中央透明、只染四周，不擋點擊 */
+.danger-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 39; /* 在受擊紅光（z-index 40）下面 */
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(255, 20, 50, 0) 58%, rgba(255, 25, 55, 0.5) 84%, rgba(215, 0, 40, 0.95) 100%);
+}
+/* 直式手機：棋盤幾乎占滿寬度，改成上下較寬、左右很薄的邊緣漸層，避免壓到棋盤 */
+@media (max-aspect-ratio: 3/4) {
+  .danger-glow {
+    background:
+      linear-gradient(to bottom, rgba(230, 10, 45, 0.9), rgba(255, 25, 55, 0)) top / 100% 13vh no-repeat,
+      linear-gradient(to top, rgba(230, 10, 45, 0.9), rgba(255, 25, 55, 0)) bottom / 100% 13vh no-repeat,
+      linear-gradient(to right, rgba(230, 10, 45, 0.75), rgba(255, 25, 55, 0)) left / 3vw 100% no-repeat,
+      linear-gradient(to left, rgba(230, 10, 45, 0.75), rgba(255, 25, 55, 0)) right / 3vw 100% no-repeat;
+  }
+}
+
+/* ===================== 打怪第二階段：主選單與升級商店 ===================== */
+
+/* 畫面切換 */
+body:not(.screen-menu) #menuScreen { display: none !important; }
+body.screen-menu #gameScreen { display: none !important; }
+#gameScreen[hidden], #menuScreen[hidden] { display: none; }
+
+/* 共用小圖示（SVG） */
+:root {
+  --ico-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L10 14.8 4.8 17.6l1-5.8L1.5 7.7l5.9-.8z' fill='%23ffd23d' stroke='%23a86a00' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='%23ffc928' stroke='%238a5a00' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.5' fill='none' stroke='%23fff6b0' stroke-width='1.6'/%3E%3C/svg%3E");
+  --ico-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 9V6.5a4 4 0 0 1 8 0V9' fill='none' stroke='%23d7e2ee' stroke-width='2.4'/%3E%3Crect x='3.5' y='8.5' width='13' height='10' rx='2.5' fill='%23ffc928' stroke='%230b2547' stroke-width='1.6'/%3E%3Ccircle cx='10' cy='13' r='1.6' fill='%230b2547'/%3E%3C/svg%3E");
+  --ico-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%2322b45e' stroke='%23ffffff' stroke-width='1.6'/%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 9.5L10 3l7 6.5V17a1 1 0 0 1-1 1h-3.5v-5h-5v5H4a1 1 0 0 1-1-1z' fill='%23ffffff'/%3E%3C/svg%3E");
+}
+
+.menu-screen { animation: menuIn 0.3s ease-out; }
+@keyframes menuIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* 資源資訊（第六十六節）：總星數放在「選擇關卡」標題列右側、金幣放在「生物升級」標題列右側；
+   排在標題分隔線之後（order: 1），小型玻璃膠囊，不搶標題與按鈕 */
+.menu-res {
+  order: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 11px 4px;
+  border-radius: 999px;
+  background: rgba(6, 34, 58, 0.5);
+  border: 1px solid rgba(160, 240, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  letter-spacing: 0;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.menu-res-label { font-size: 12px; font-weight: 700; color: #c9f4ec; }
+.menu-res-value { font-size: 17px; font-weight: 900; text-shadow: 0 1px 0 #0b2547; }
+/* 生物升級標題列：升級區比畫面高時（手機一欄六張卡片）固定在畫面上緣，金幣一直看得到；
+   位置與一般標題相同（padding 用負 margin 抵銷），只有固定住時才加上霧面底 */
+.shop-sentinel { height: 0; }
+.shop-heading {
+  position: sticky;
+  top: 6px;
+  z-index: 5;
+  margin: 14px -8px 4px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.shop-heading.stuck {
+  background-color: rgba(4, 26, 46, 0.8);
+  box-shadow: 0 6px 16px rgba(0, 10, 28, 0.35), inset 0 0 0 1px rgba(160, 240, 255, 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+#menuStars::before,
+#menuCoins::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 6px;
+  vertical-align: -0.08em;
+  background: no-repeat center / contain;
+}
+#menuStars::before { background-image: var(--ico-star); }
+#menuCoins::before { background-image: var(--ico-coin); }
+#menuStars { color: #ffe066; }
+#menuCoins { color: #ffe066; }
+
+.menu-heading {
+  margin: 18px 0 8px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 2px 0 #0b2547;
+}
+.menu-heading::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(160, 240, 255, 0.6), rgba(160, 240, 255, 0));
+}
+
+/* 章節卡片 */
+.chapter-list { display: grid; gap: 12px; }
+.chapter {
+  position: relative;
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.18), transparent 40%),
+    linear-gradient(160deg, rgba(30, 140, 190, 0.85), rgba(8, 55, 110, 0.9));
+  border: 2px solid rgba(150, 235, 255, 0.5);
+  box-shadow: 0 6px 16px rgba(0, 15, 40, 0.4), inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+/* 選關列表：每個章節區塊各自鋪上該章的頁面背景圖（使用者指定）。
+   畫在 ::before、z-index −1（.chapter 用 isolation 自成一層，所以圖在區塊底色之上、標題與關卡按鈕之下），
+   跟著區塊一起捲動（不是 fixed），每章各用自己的圖。透明度 --chapter-bg-opacity 65%【暫定】（初始 30% → 45% 仍不明顯 → 80% → 65% → 55% → 使用者要求變回 65%）。 */
+.chapter { isolation: isolate; --chapter-bg-opacity: 0.65; }
+.chapter[data-ch].offscreen::before { background: none; } /* 效能：捲到畫面外的區塊暫停背景動畫（game.js IntersectionObserver） */
+.chapter[data-ch]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--chapter-bg-opacity);
+  background: var(--chapter-bg);
+}
+/* 第 3、4、5 章的圖是寬條狀、特徵畫在左右兩側（沉船／錨、水母、冰山），置中裁切會只剩中間的空海床：
+   改成同一張圖鋪兩層，一層靠左、一層靠右（高度撐滿區塊），左右兩側的特徵都會露出來。
+   但特徵大多被關卡按鈕擋住（使用者回報第 4 章看不到水母），所以再加一張主題小圖 card-chN.svg（沉船、兩隻水母、冰山），
+   放在區塊右下角（最後一排按鈕旁的空白處），高度約區塊的 58%【暫定】；第 4 章水母縮到 36%，整隻（含傘蓋）都在按鈕旁的空白處。
+   使用者要求第 1、6、7 章也加主題小圖：珊瑚與海葵、要塞塔樓與紅旗、鯊魚王城堡與旗幟；第 6 章的頁面背景圖也改成左右兩層（塔樓在兩側） */
+/* 每章的整幅場景＝該章頁面背景圖＋該章的海水顏色漸層（和進入關卡後的頁面背景同一組顏色），區塊之間顏色差異明顯 */
+.chapter[data-ch="1"] { --chapter-bg: url("assets/card-ch1.svg?v=2") right 4px bottom 2px / auto 55% no-repeat, url("assets/seabed.svg?v=2") center bottom / cover no-repeat, linear-gradient(180deg, #2bb6d8 0%, #157aa8 40%, #0b4a80 100%); }  /* 珊瑚礁海域 */
+.chapter[data-ch="2"] { --chapter-bg: url("assets/bg-ch2.svg") center 80% / cover no-repeat, linear-gradient(180deg, #5fd0a8 0%, #249682 35%, #12645e 70%, #073a3a 100%); }  /* 海藻森林海域 */
+.chapter[data-ch="3"] { --chapter-bg: url("assets/card-ch3.svg?v=2") right 4px bottom 2px / auto 58% no-repeat, url("assets/bg-ch3.svg") left bottom / auto 100% no-repeat, url("assets/bg-ch3.svg") right bottom / auto 100% no-repeat, linear-gradient(180deg, #4a9ab0 0%, #2a6a84 35%, #183f56 70%, #0c2636 100%); }  /* 沉船遺跡 */
+.chapter[data-ch="4"] { --chapter-bg: url("assets/card-ch4.svg?v=2") right 6px bottom 4px / auto 36% no-repeat, url("assets/bg-ch4.svg") left bottom / auto 100% no-repeat, url("assets/bg-ch4.svg") right bottom / auto 100% no-repeat, linear-gradient(180deg, #1d3a80 0%, #141f58 40%, #0b0f38 75%, #05061c 100%); }  /* 深海水母海域 */
+.chapter[data-ch="5"] { --chapter-bg: url("assets/card-ch5.svg?v=2") right 4px bottom 2px / auto 58% no-repeat, url("assets/bg-ch5.svg") left bottom / auto 100% no-repeat, url("assets/bg-ch5.svg") right bottom / auto 100% no-repeat, linear-gradient(180deg, #8fd8f0 0%, #62b6dc 30%, #2f80b4 68%, #144a7a 100%); }  /* 極地冰海 */
+.chapter[data-ch="6"] { --chapter-bg: url("assets/card-ch6.svg?v=3") right 4px bottom 2px / auto 58% no-repeat, url("assets/bg-ch6.svg") left bottom / auto 100% no-repeat, url("assets/bg-ch6.svg") right bottom / auto 100% no-repeat, linear-gradient(180deg, #4f86a0 0%, #2c5670 38%, #18334a 72%, #0c1c2a 100%); }  /* 鯊魚軍事要塞 */
+.chapter[data-ch="7"] { --chapter-bg: url("assets/card-ch7.svg?v=2") right 4px bottom 0 / auto 60% no-repeat, url("assets/bg-ch7.svg") center bottom / cover no-repeat, linear-gradient(180deg, #45307e 0%, #271a56 40%, #160f36 75%, #0a0620 100%); }  /* 鯊魚王的深海城堡 */
+.chapter:nth-child(2) { background: radial-gradient(circle at 90% 10%, rgba(255,255,255,0.18), transparent 40%), linear-gradient(160deg, rgba(40, 110, 170, 0.88), rgba(14, 40, 100, 0.92)); }
+.chapter:nth-child(3) { background: radial-gradient(circle at 90% 10%, rgba(255,255,255,0.14), transparent 40%), linear-gradient(160deg, rgba(60, 50, 140, 0.9), rgba(16, 14, 60, 0.95)); }
+.chapter-title { font-size: 18px; font-weight: 900; text-shadow: 0 2px 0 #0b2547; }
+.chapter-req {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #bff3ff;
+}
+.chapter-req:empty { display: none; }
+.chapter:not(.locked) .chapter-req { text-shadow: 0 1px 2px rgba(0, 20, 40, 0.9), 0 0 4px rgba(0, 20, 40, 0.6); } /* 章節背景變明顯後，淺色小字加深色陰影保持清楚 */
+.chapter-shapes {
+  display: inline-block;
+  margin: 6px 0 0 6px;
+  padding: 2px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: rgba(0, 20, 50, 0.45);
+  border: 1px solid rgba(160, 240, 255, 0.3);
+}
+.chapter-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* 未解鎖章節：變暗 + 大鎖頭 + 金色條件 */
+.chapter.locked .chapter-title,
+.chapter.locked .chapter-shapes { opacity: 0.6; }
+.chapter.locked .chapter-levels { opacity: 0.45; filter: saturate(0.3); pointer-events: none; }
+.chapter.locked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 12, 30, 0.45) var(--ico-lock) no-repeat right 14px top 10px / 34px;
+  pointer-events: none;
+}
+.chapter.locked .chapter-req {
+  position: relative;
+  z-index: 1;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #0b2547;
+  background: #ffd23d;
+  box-shadow: 0 2px 0 #a86a00;
+}
+
+/* 關卡按鈕 */
+.level-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  font: inherit;
+  color: #fff;
+  cursor: pointer;
+  border: 2px solid rgba(160, 240, 255, 0.55);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(90, 200, 240, 0.55), rgba(10, 70, 130, 0.8));
+  box-shadow: 0 4px 0 #062a52, inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+}
+.level-btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(120, 220, 255, 0.7), rgba(20, 90, 160, 0.85)); }
+.level-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #062a52; }
+.level-name { font-size: 20px; font-weight: 900; text-shadow: 0 2px 0 #0b2547; }
+.level-stars { font-size: 16px; letter-spacing: 2px; color: #ffd23d; text-shadow: 0 1px 0 #a86a00; }
+.level-best { font-size: 11px; color: #d6f6ff; }
+.level-btn.cleared {
+  border-color: #ffd86a;
+  background: linear-gradient(180deg, rgba(255, 220, 120, 0.45), rgba(10, 70, 130, 0.85));
+}
+.level-btn.cleared::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  background: var(--ico-check) no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+.level-btn.locked,
+.level-btn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.8) brightness(0.7);
+  box-shadow: 0 3px 0 #062a52;
+}
+.level-btn.locked .level-stars { visibility: hidden; }
+.level-btn.locked::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -62%);
+  background: var(--ico-lock) no-repeat center / contain;
+}
+.level-btn.locked .level-name { opacity: 0.25; }
+
+/* 升級商店 */
+.shop-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.shop-item {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  grid-template-areas: "icon info" "btn btn";
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 12px 12px;
+  border-radius: 18px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.2), rgba(8, 55, 110, 0.75));
+  border: 2px solid rgba(150, 235, 255, 0.45);
+  box-shadow: 0 5px 14px rgba(0, 15, 40, 0.35);
+}
+.shop-icon {
+  grid-area: icon;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), rgba(140, 220, 255, 0.25) 60%, rgba(10, 70, 130, 0.5));
+  border: 2px solid rgba(200, 245, 255, 0.7);
+  box-shadow: inset 0 -4px 8px rgba(0, 30, 70, 0.35);
+}
+.shop-info { grid-area: info; min-width: 0; }
+.shop-name { font-size: 17px; font-weight: 900; text-shadow: 0 2px 0 #0b2547; }
+.shop-lv { font-size: 12px; font-weight: 800; color: #bff3ff; }
+/* 7 格等級進度（需要 .shop-item 上的 data-lv；沒有時只顯示文字）。一格 = 100% / 7 */
+.shop-item[data-lv] .shop-lv::after {
+  --seg: calc(100% / 7);
+  content: "";
+  display: block;
+  height: 9px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ffd23d calc(var(--lv) * var(--seg)), rgba(0, 20, 50, 0.6) 0);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(var(--seg) - 3px), transparent calc(var(--seg) - 3px) var(--seg));
+  mask: repeating-linear-gradient(90deg, #000 0 calc(var(--seg) - 3px), transparent calc(var(--seg) - 3px) var(--seg));
+}
+.shop-item[data-lv="1"] { --lv: 1; }
+.shop-item[data-lv="2"] { --lv: 2; }
+.shop-item[data-lv="3"] { --lv: 3; }
+.shop-item[data-lv="4"] { --lv: 4; }
+.shop-item[data-lv="5"] { --lv: 5; }
+.shop-item[data-lv="6"] { --lv: 6; }
+.shop-item[data-lv="7"] { --lv: 7; }
+.shop-desc { margin-top: 3px; font-size: 13px; color: #e8fbff; line-height: 1.35; }
+
+.buy-btn {
+  grid-area: btn;
+  font: inherit;
+  font-weight: 900;
+  font-size: 15px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #5a3a00;
+  background: linear-gradient(180deg, #fff09a, #ffc928);
+  box-shadow: 0 4px 0 #b07d00, inset 0 2px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 0.1s, box-shadow 0.1s, filter 0.15s;
+}
+.buy-btn::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 6px;
+  vertical-align: -0.15em;
+  background: var(--ico-coin) no-repeat center / contain;
+}
+.buy-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.buy-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b07d00; }
+.buy-btn:disabled {
+  cursor: not-allowed;
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(40, 60, 90, 0.75);
+  box-shadow: 0 3px 0 rgba(0, 10, 30, 0.6);
+}
+.buy-btn:disabled::before { filter: grayscale(1) opacity(0.6); }
+.buy-btn.max {
+  color: #ffffff;
+  background: linear-gradient(180deg, #8ff7b0, #22b45e);
+  box-shadow: 0 3px 0 #127a3c;
+  cursor: default;
+}
+.buy-btn.max::before { background-image: var(--ico-check); }
+
+/* 選單底部與回主選單按鈕 */
+.menu-footer { display: flex; justify-content: center; margin-top: 18px; }
+#resetSaveBtn {
+  font-size: 12px;
+  padding: 6px 14px;
+  color: #ffb3b3;
+  background: rgba(60, 10, 30, 0.35);
+  border: 1px solid rgba(255, 140, 140, 0.45);
+}
+#resetSaveBtn:hover { background: rgba(140, 20, 50, 0.55); color: #fff; }
+#menuBtn::before,
+#toMenuBtn::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 6px;
+  vertical-align: -0.12em;
+  background: var(--ico-home) no-repeat center / contain;
+}
+.panel #toMenuBtn::before { filter: brightness(0) saturate(100%) invert(12%) sepia(40%) saturate(2000%) hue-rotate(195deg); }
+
+/* ===== 光點抵達時，目標圖示彈一下並發光（art.js 加上 .orb-pop 與 .orb-pop-種類）===== */
+.buff, .stat { transition: box-shadow 0.25s; }
+.buff.orb-pop, .stat.orb-pop { animation: orbPop 0.45s cubic-bezier(.3, 1.6, .5, 1); }
+.hpbar.orb-pop { animation: orbPopBar 0.45s ease-out; }
+@keyframes orbPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes orbPopBar {
+  0% { transform: scaleY(1); }
+  35% { transform: scaleY(1.3); }
+  100% { transform: scaleY(1); }
+}
+.orb-pop-defense { box-shadow: 0 0 0 2px #6cf0a0, 0 0 18px 4px rgba(108, 240, 160, 0.8); }
+.orb-pop-evade   { box-shadow: 0 0 0 2px #d2a8ff, 0 0 18px 4px rgba(210, 168, 255, 0.8); }
+.orb-pop-heal    { box-shadow: 0 0 0 2px #7dffb0, 0 0 18px 4px rgba(125, 255, 176, 0.8); }
+/* 成功閃避／格擋回血（DESIGN.md 第四十六節）：玩家血條上方浮出綠色「+N」，往上飄、淡出 */
+.heal-pop {
+  position: absolute;
+  top: -4px;
+  z-index: 5;
+  pointer-events: none;
+  font-size: 20px;
+  font-weight: 900;
+  color: #7dffa8;
+  text-shadow: 0 0 8px rgba(80, 255, 150, 0.9), 0 2px 2px #0b2547;
+  animation: healPop 0.95s ease-out forwards;
+}
+@keyframes healPop {
+  0%   { transform: translateY(6px) scale(0.6); opacity: 0; }
+  18%  { transform: translateY(-6px) scale(1.15); opacity: 1; }
+  70%  { transform: translateY(-20px) scale(1); opacity: 1; }
+  100% { transform: translateY(-30px) scale(1); opacity: 0; }
+}
+.orb-pop-coin    { box-shadow: 0 0 0 2px #ffc928, 0 0 18px 4px rgba(255, 201, 40, 0.8); }
+@media (prefers-reduced-motion: reduce) {
+  .buff.orb-pop, .stat.orb-pop, .hpbar.orb-pop { animation: none; }
+}
+
+/* 關卡進入：共用海洋泡泡轉場（DESIGN.md 第四十九節）。蓋在所有畫面上，轉場期間攔下所有點擊 */
+.dive-fx {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 100;
+  pointer-events: auto;
+  touch-action: none;
+}
+.dive-fx[hidden] { display: none; }
+
+/* ======== 第五十節：遠方生物剪影＋結算面板融入海洋環境 ======== */
+/* 遠方生物剪影：在 .page-bg 之上、所有介面之下（同為 z-index −1，排在後面所以疊在背景上），不攔截任何操作 */
+.bg-swimmers {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* 結算面板（通關、失敗、救援失敗共用）：放在最外層，整個畫面柔和變暗，面板成為主角。
+   各章顏色用 CSS 變數，不做七套面板；主選單／第 1 章用預設的青綠色 */
+body {
+  --rp-top: rgba(20, 96, 120, 0.94);
+  --rp-bot: rgba(8, 48, 72, 0.96);
+  --rp-edge: rgba(143, 243, 234, 0.75);
+  --rp-glow: rgba(110, 230, 230, 0.45);
+  --rp-accent: #8ff3ea;
+  --rp-dim: 3, 18, 34;
+}
+body[data-ch="2"] { --rp-top: rgba(34, 92, 56, 0.94); --rp-bot: rgba(12, 52, 40, 0.96); --rp-edge: rgba(200, 239, 122, 0.7); --rp-glow: rgba(170, 230, 120, 0.4); --rp-accent: #d4f39a; --rp-dim: 4, 24, 18; }
+body[data-ch="3"] { --rp-top: rgba(52, 76, 92, 0.95); --rp-bot: rgba(22, 36, 48, 0.97); --rp-edge: rgba(255, 210, 61, 0.6); --rp-glow: rgba(169, 192, 207, 0.35); --rp-accent: #ffd76a; --rp-dim: 6, 14, 22; }
+body[data-ch="4"] { --rp-top: rgba(50, 40, 130, 0.94); --rp-bot: rgba(20, 15, 64, 0.96); --rp-edge: rgba(215, 160, 255, 0.75); --rp-glow: rgba(190, 130, 255, 0.5); --rp-accent: #e2c4ff; --rp-dim: 6, 4, 24; }
+body[data-ch="5"] { --rp-top: rgba(70, 140, 180, 0.94); --rp-bot: rgba(28, 82, 126, 0.96); --rp-edge: rgba(240, 252, 255, 0.85); --rp-glow: rgba(200, 240, 255, 0.5); --rp-accent: #e6fbff; --rp-dim: 10, 34, 56; }
+body[data-ch="6"] { --rp-top: rgba(58, 74, 90, 0.95); --rp-bot: rgba(22, 32, 44, 0.97); --rp-edge: rgba(160, 182, 200, 0.7); --rp-glow: rgba(255, 74, 74, 0.28); --rp-accent: #ff8a7a; --rp-dim: 6, 12, 18; }
+body[data-ch="7"] { --rp-top: rgba(62, 34, 96, 0.95); --rp-bot: rgba(24, 12, 42, 0.97); --rp-edge: rgba(255, 215, 106, 0.7); --rp-glow: rgba(170, 90, 255, 0.45); --rp-accent: #ffd76a; --rp-dim: 8, 4, 18; }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  border-radius: 0;
+  padding: 12px;
+  /* 柔和的漸層暗化：面板附近還看得到一點背景，越往外越暗，不會整片變黑 */
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(var(--rp-dim), 0.32) 0%, rgba(var(--rp-dim), 0.62) 60%, rgba(var(--rp-dim), 0.82) 100%);
+}
+.overlay.show { animation: rpDim 0.45s ease-out both; }
+@keyframes rpDim { from { background-color: transparent; opacity: 0; } to { opacity: 1; } }
+.overlay .panel {
+  position: relative;
+  max-width: min(92vw, 470px);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, var(--rp-top) 0%, var(--rp-bot) 100%);
+  color: #f2fbff;
+  border: 1.5px solid var(--rp-edge);
+  box-shadow: 0 0 26px var(--rp-glow), 0 14px 44px rgba(0, 6, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -18px 40px rgba(0, 0, 0, 0.18);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+/* 水下光影：面板上緣一道淡淡的水光，緩慢流動 */
+.overlay .panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.10) 45%, transparent 60%) 0 0 / 260% 100%;
+  animation: rpSheen 6s ease-in-out infinite;
+}
+@keyframes rpSheen { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+.overlay.show .panel { animation: rpPanelIn 0.4s cubic-bezier(.2, 1.2, .4, 1) 0.08s both; }
+@keyframes rpPanelIn { from { transform: scale(0.9) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.overlay .panel h2 { color: #ffffff; text-shadow: 0 0 12px var(--rp-glow), 0 2px 0 rgba(0, 0, 0, 0.35); }
+.overlay .panel p { color: #e6f6ff; }
+.overlay .panel p b { color: var(--rp-accent); }
+.overlay .stars .ostar.empty { color: rgba(255, 255, 255, 0.28); text-shadow: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .overlay.show, .overlay.show .panel, .overlay .panel::before { animation: none; }
+}
+
+/* ======== 第五十一節：通關結算面板的資訊排版與文字配色 ========
+   面板底色、描邊、光暈維持第五十節的各章主題色；這裡只統一文字配色（製作人選擇「保留章節色，只改文字配色」）：
+   主要文字 #FFFFFF、次要文字 #A9CFC9、金色獎勵 #FFD477、合計亮薄荷綠 #8DE0C0、空星低亮度灰藍 */
+.overlay-text { line-height: 1.6; margin: 10px 0 14px; color: #ffffff; }
+.overlay .stars .ostar:not(.empty) { color: #ffd477; text-shadow: 0 2px 0 #b8862a, 0 0 10px rgba(255, 212, 119, 0.45); }
+.overlay .stars .ostar.empty { color: #4f6b7d; text-shadow: none; opacity: 1; }
+.rp-time { font-size: 16px; }
+.rp-time b { color: #ffffff; }
+.rp-time small { display: block; font-size: 13px; color: #a9cfc9; line-height: 1.4; }
+.rp-rows {
+  margin: 10px auto 0;
+  max-width: 320px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.16);
+}
+.rp-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 15px; padding: 2px 0; }
+.rp-label { color: #a9cfc9; text-align: left; }
+.rp-val { color: #ffd477; font-weight: 800; white-space: nowrap; }
+.rp-tag { margin-left: 6px; font-size: 11px; color: #ffd477; border: 1px solid rgba(255, 212, 119, 0.5); border-radius: 8px; padding: 0 5px; white-space: nowrap; }
+.rp-total { margin-top: 10px; font-size: 16px; color: #ffffff; }
+.overlay .panel .rp-total b { color: #8de0c0; font-size: 30px; font-weight: 900; margin: 0 4px; text-shadow: 0 0 14px rgba(141, 224, 192, 0.45); }
+.rp-clears { font-size: 13px; color: #a9cfc9; }
+.rp-notes { margin-top: 10px; display: flex; flex-direction: column; gap: 3px; }
+.rp-note { font-size: 13px; color: #a9cfc9; line-height: 1.45; }
+.rp-note.major {
+  font-size: 14px;
+  color: #ffffff;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(185, 232, 213, 0.12);
+  border: 1px solid rgba(185, 232, 213, 0.35);
+}
+.overlay .panel .rp-note.major b { color: #b9e8d5; }
+
+/* ===== 手機窄畫面優化（DESIGN.md 第五十七節） ===== */
+.level-best span { white-space: nowrap; }
+@media (max-width: 420px) {
+  /* 關卡卡片：「最佳…」「通關…」各一行，不會只剩「次」掉到下一行 */
+  .level-best span { display: block; }
+  .level-best .lb-sep { display: none; }
+  /* 戰鬥畫面：關卡名稱與下方按鈕不斷行 */
+  #levelLabel { font-size: 16px; white-space: nowrap; }
+  .controls { gap: 8px; margin-top: 10px; }
+  .controls .btn { padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+}
+
+/* ===== 手機效能（DESIGN.md 第五十八節） ===== */
+/* 長按提示、名稱標籤沒顯示時不跑無限動畫、不做背景模糊（原本透明度 0 也一直在算） */
+.peek-hint:not(.show)::before, .peek-hint:not(.show) .dot { animation: none; }
+.peek-name:not(.show) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* 觸控裝置的戰鬥畫面：背景光線、泡泡、棋盤每一格都在動，上面 9～14 個毛玻璃元件每一格都要重新模糊，
+   手機 GPU 負擔最重。戰鬥中改成不模糊（半透明漸層、邊框、高光照舊），主選單維持毛玻璃 */
+@media (pointer: coarse) {
+  body.screen-game *, body.screen-game *::before, body.screen-game *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* ======== 第五十九節：海洋生物圖鑑（夢幻海洋 × 海底玻璃；不依賴 theme-glass，拿掉主題也維持同一套樣式） ======== */
+/* 圖鑑入口：上方按鈕列（音效／音樂／音量旁）的「📖 圖鑑」，只在主選單顯示；可解鎖數量顯示在右上角的黃色圓點 */
+.codex-top-btn { position: relative; }
+body.screen-game .codex-top-btn { display: none; }
+.codex-badge {
+  position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 12px; font-weight: 700; line-height: 1;
+  background: #ffd23d; color: #4a2a00; box-shadow: 0 0 10px rgba(255, 210, 61, 0.8);
+}
+.codex-badge[hidden] { display: none; }
+/* 手機窄畫面：主選單上方多了「圖鑑」按鈕，四顆按鈕縮小內距與字級，排在同一行 */
+@media (max-width: 420px) {
+  body.screen-menu .audio-toggles > .btn:not(.audio-unlock) { padding-left: 11px; padding-right: 11px; font-size: 15px; }
+}
+
+.codex-overlay {
+  position: fixed; inset: 0; z-index: 48; /* 在特效層（z-index 50）下面：解鎖的星星特效會疊在圖鑑上 */
+  display: flex; align-items: center; justify-content: center; padding: 12px;
+  background: rgba(2, 14, 32, 0.62);
+}
+.codex-overlay[hidden] { display: none; }
+.codex-box {
+  position: relative; display: flex; flex-direction: column;
+  width: min(640px, 100%); max-height: min(92vh, 900px); max-height: min(92dvh, 900px);
+  border-radius: 22px; overflow: hidden; color: #eafffb;
+  background:
+    radial-gradient(120% 50% at 12% 0%, rgba(255, 255, 255, 0.14), transparent 55%),
+    radial-gradient(4px 4px at 88% 14%, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(6px 6px at 93% 22%, rgba(255, 255, 255, 0.35), transparent 60%),
+    linear-gradient(170deg, rgba(22, 98, 140, 0.97), rgba(5, 28, 58, 0.98));
+  border: 1px solid rgba(141, 224, 192, 0.65);
+  box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.6), 0 14px 40px rgba(0, 10, 30, 0.6);
+}
+.codex-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
+.codex-head h2 { margin: 0; font-size: 20px; }
+.codex-close { padding: 6px 12px; min-width: 40px; }
+.codex-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 6px 16px 12px; }
+.codex-stat {
+  display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 12px;
+  background: rgba(4, 24, 50, 0.55); border: 1px solid rgba(190, 242, 255, 0.28);
+}
+.codex-stat span { font-size: 12px; color: #c9f4ec; }
+.codex-stat b { font-size: 16px; }
+.codex-body { overflow-y: auto; padding: 0 16px 16px; -webkit-overflow-scrolling: touch; }
+.codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.codex-grid[hidden] { display: none; }
+.codex-chapter { grid-column: 1 / -1; margin: 8px 0 0; font-size: 14px; font-weight: 700; color: #8de0c0; border-bottom: 1px solid rgba(141, 224, 192, 0.3); padding-bottom: 4px; }
+.codex-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px 6px; border-radius: 14px; cursor: pointer; font: inherit; color: #eafffb;
+  background: linear-gradient(165deg, rgba(40, 150, 185, 0.4), rgba(6, 34, 66, 0.7));
+  border: 1px solid rgba(190, 242, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.35);
+}
+.codex-card .codex-pic { width: 64px; height: 64px; }
+.codex-name { font-size: 12px; line-height: 1.25; text-align: center; min-height: 2.5em; display: flex; align-items: center; }
+.codex-card.unseen { background: linear-gradient(165deg, rgba(10, 50, 80, 0.55), rgba(2, 16, 34, 0.8)); border-color: rgba(120, 170, 200, 0.22); }
+.codex-card.unseen .codex-name { color: #6f93ab; }
+.codex-card.seen { border-color: rgba(141, 224, 192, 0.7); }
+.codex-card.ready { box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.35), 0 0 12px rgba(141, 224, 192, 0.55); animation: codexGlow 2s ease-in-out infinite; }
+.codex-card.unlocked { border-color: rgba(255, 214, 90, 0.75); }
+.codex-mark {
+  position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-style: normal; font-weight: 700;
+  background: #8de0c0; color: #06324a; box-shadow: 0 0 6px rgba(141, 224, 192, 0.8);
+}
+@keyframes codexGlow { 50% { box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.35), 0 0 20px rgba(141, 224, 192, 0.85); } }
+
+.codex-detail[hidden] { display: none; }
+.codex-head-btns { display: flex; align-items: center; gap: 8px; flex: none; }
+.codex-back { padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+.codex-back[hidden] { display: none; }
+/* 「返回圖鑑」：面板右下角（製作人指定，2026-12-08 從右上角 ✕ 左邊移過來）；底部獨立一列，不跟著內容捲動 */
+.codex-foot { flex: none; display: flex; justify-content: flex-end; padding: 8px 16px 14px; border-top: 1px solid rgba(141, 224, 192, 0.18); }
+.codex-foot[hidden] { display: none; }
+.codex-detail-main { margin-top: 4px; }
+.codex-detail-main { display: flex; align-items: center; gap: 14px; }
+.codex-detail-pic {
+  flex: none; width: 132px; height: 132px; border-radius: 20px;
+  background: radial-gradient(circle at 50% 40%, rgba(141, 224, 192, 0.28), rgba(4, 24, 50, 0.6) 70%);
+  border: 1px solid rgba(190, 242, 255, 0.35);
+}
+.codex-detail-pic canvas { width: 132px; height: 132px; display: block; }
+.codex-detail.unlocked .codex-detail-pic { border-color: rgba(255, 214, 90, 0.75); }
+.codex-detail-head h3 { margin: 0 0 8px; font-size: 22px; }
+.codex-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.codex-tag { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: rgba(4, 24, 50, 0.6); border: 1px solid rgba(190, 242, 255, 0.35); }
+.codex-tag.tier-elite { border-color: #7fc8ff; color: #bfe4ff; }
+.codex-tag.tier-rare { border-color: #ffd23d; color: #ffe89a; }
+.codex-info { margin-top: 12px; font-size: 15px; line-height: 1.6; }
+.codex-rows { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 8px; }
+.codex-rows dt { color: #8de0c0; }
+.codex-rows dd { margin: 0; }
+.codex-desc { margin: 8px 0; text-align: left; line-break: strict; text-wrap: pretty; }
+/* 介紹文字彈性分行（第五十九節 59.10）：句子照常接在一起排（行內），game.js codexFlowDesc 只在必要時於句子前插入換行。
+   line-break: strict 避免句號、逗號跑到行首；text-wrap: pretty 避免最後一行只剩一兩個字（不支援的瀏覽器照一般換行） */
+.codex-sent { display: inline; }
+.codex-hint { margin: 8px 0; color: #c9f4ec; }
+.codex-sub { font-weight: 700; color: #8de0c0; margin-bottom: 2px; }
+.codex-ability { padding: 8px 12px; border-radius: 12px; background: rgba(4, 24, 50, 0.5); border: 1px solid rgba(190, 242, 255, 0.25); }
+.codex-ability ul { margin: 0; padding-left: 20px; }
+.codex-ability p { margin: 0; }
+.codex-action { margin-top: 14px; display: flex; justify-content: center; }
+.codex-unlock { font-size: 17px; padding: 10px 22px; }
+.codex-unlock:disabled { opacity: 0.6; cursor: default; }
+.codex-done { padding: 8px 18px; border-radius: 999px; font-weight: 700; color: #06324a; background: linear-gradient(180deg, #b8f5de, #8de0c0); }
+.codex-detail.just-unlocked .codex-detail-pic { animation: codexUnlockPop 0.9s ease-out; }
+@keyframes codexUnlockPop {
+  0% { transform: scale(0.85); box-shadow: 0 0 0 rgba(255, 214, 90, 0); }
+  40% { transform: scale(1.08); box-shadow: 0 0 34px rgba(255, 214, 90, 0.9); }
+  100% { transform: scale(1); box-shadow: 0 0 0 rgba(255, 214, 90, 0); }
+}
+body.codex-open { overflow: hidden; }
+
+/* 發現新生物的提示：畫面上方、不攔截操作、不暫停戰鬥 */
+.codex-toast {
+  position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 47;
+  transform: translate(-50%, -140%); opacity: 0; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  max-width: min(92vw, 420px); padding: 8px 18px; border-radius: 16px; text-align: center; color: #eafffb; font-size: 14px;
+  background: linear-gradient(165deg, rgba(28, 128, 165, 0.92), rgba(7, 36, 68, 0.94));
+  border: 1px solid rgba(141, 224, 192, 0.7);
+  box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.55), 0 8px 20px rgba(0, 14, 36, 0.45);
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+.codex-toast b { color: #ffe89a; }
+.codex-toast.show { transform: translate(-50%, 0); opacity: 1; }
+@media (max-width: 420px) {
+  .codex-overlay { padding: 6px; }
+  .codex-progress { gap: 5px; padding: 4px 10px 10px; }
+  .codex-body { padding: 0 10px 12px; }
+  .codex-foot { padding: 6px 10px 10px; }
+  .codex-head { padding: 12px 12px 4px; }
+  .codex-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .codex-card .codex-pic { width: 56px; height: 56px; }
+  .codex-detail-pic, .codex-detail-pic canvas { width: 108px; height: 108px; }
+  .codex-detail-head h3 { font-size: 19px; }
+}
+
+/* 圖鑑按鈕視覺層級（第五十九節補充）：主要操作「解鎖圖鑑」最醒目 → 怪物資訊 → 「返回圖鑑」最低調。
+   只改外觀；用 #codexPanel 提高優先權，蓋過 theme-glass 的共用按鈕樣式。 */
+#codexPanel .btn.codex-back {
+  color: #c4d6e2; font-size: 13px; font-weight: 600; padding: 5px 11px;
+  background: linear-gradient(180deg, rgba(120, 150, 175, 0.26), rgba(60, 86, 112, 0.3));
+  border: 1px solid rgba(180, 205, 225, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  transition: background 0.15s ease, color 0.15s ease, filter 0.1s ease;
+}
+#codexPanel .btn.codex-back:hover { color: #dce8f0; background: linear-gradient(180deg, rgba(135, 165, 190, 0.32), rgba(70, 98, 125, 0.36)); }
+#codexPanel .btn.codex-back:active { filter: brightness(1.18); transform: translateY(1px); }
+#codexPanel .btn.primary.codex-unlock {
+  color: #053a3a; font-weight: 800;
+  background: radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.55), transparent 55%), linear-gradient(180deg, #a6f7dc, #4fd6b4);
+  border: 1px solid #d6fff1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #22977c, 0 0 18px rgba(110, 240, 205, 0.55);
+  animation: codexCta 2.4s ease-in-out infinite;
+}
+#codexPanel .btn.primary.codex-unlock b { color: #7a4a00; }
+#codexPanel .btn.primary.codex-unlock:hover { filter: brightness(1.06); }
+#codexPanel .btn.primary.codex-unlock:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 0 #22977c, 0 0 14px rgba(110, 240, 205, 0.5); }
+#codexPanel .btn.primary.codex-unlock:disabled { animation: none; filter: saturate(0.4); opacity: 0.6; box-shadow: none; }
+@keyframes codexCta { 50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #22977c, 0 0 28px rgba(110, 240, 205, 0.8); } }
+
+/* 第六十節：關卡徽章的光暈與六角玻璃層只在深海螢光主題（theme-deepsea.css）顯示；拿掉主題時完全不出現 */
+.lv-glow, .lv-ripple, .lv-hex { display: none; }
+
+/* 主選單面板螢光焦點（DESIGN.md 第六十二節）：game.js panelFocusUpdate 同一時間最多給一個面板 .pf-on。
+   清楚的螢光邊線（邊框＋內側 1px 線）＋外圍柔和光暈（box-shadow，不受 .chapter 的 overflow 裁切），
+   只淡入淡出邊框與陰影，面板不放大、不位移；內部不整片變亮。三個主題各自保留原本的陰影再加上發光層 */
+.chapter, .shop-item { transition: border-color 0.45s ease, box-shadow 0.45s ease; }
+.chapter.pf-on, .shop-item.pf-on {
+  border-color: rgba(160, 250, 228, calc(0.95 * var(--pf-k, 1)));
+  box-shadow: 0 6px 16px rgba(0, 15, 40, 0.4), inset 0 -4px 0 rgba(0, 0, 0, 0.15),
+    inset 0 0 0 1px rgba(101, 220, 194, calc(0.55 * var(--pf-k, 1))), inset 0 0 10px rgba(101, 220, 194, calc(0.12 * var(--pf-k, 1))),
+    0 0 0 1px rgba(117, 223, 242, calc(0.35 * var(--pf-k, 1))), 0 0 10px 1px rgba(101, 220, 194, calc(0.42 * var(--pf-k, 1))), 0 0 22px 2px rgba(117, 223, 242, calc(0.18 * var(--pf-k, 1)));
+}
+@media (prefers-reduced-motion: reduce) {
+  .chapter, .shop-item { transition: none; }
+}
+/* 雙層焦點（第六十二節）：所屬按鈕被滑鼠指著時，面板光降到 45%（保留微光），按鈕的冰青光永遠比面板亮 */
+.chapter.pf-dim, .shop-item.pf-dim { --pf-k: 0.45; }
+/* 第一焦點：按鈕冰青色螢光（game.js 只給滑鼠指著、可以按的關卡按鈕／購買按鈕 .bf-on；觸控不會殘留） */
+.level-btn.bf-on {
+  outline: 2px solid rgba(214, 250, 255, 0.95);
+  outline-offset: 1px;
+  filter: drop-shadow(0 0 6px rgba(150, 235, 255, 0.75));
+}
+.buy-btn.bf-on {
+  box-shadow: 0 4px 0 #b07d00, inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 2px rgba(214, 250, 255, 0.95), 0 0 12px 2px rgba(150, 235, 255, 0.7);
+}
+/* 雙層焦點：面板外的按鈕（上方音效／音樂／音量／圖鑑、清除存檔）也有冰青焦點光，只在主選單。
+   用外框線（跟著原本圓角）＋整顆按鈕外形的柔光，不改原本的底色與陰影 */
+body.screen-menu .audio-toggles > .btn.bf-on,
+body.screen-menu #resetSaveBtn.bf-on {
+  outline: 2px solid rgba(214, 250, 255, 0.95);
+  outline-offset: 1px;
+  filter: drop-shadow(0 0 6px rgba(150, 235, 255, 0.75));
+}
+
+/* 圖鑑敵人欄位 Hover 螢光焦點（DESIGN.md 第五十九節 59.9）【暫定】
+   滑鼠指著哪個欄位，哪個欄位就是唯一的操作焦點：明亮冰青的完整輪廓（邊框＋內側 1px 線）＋柔和外光暈，略提亮度。
+   只在有滑鼠的裝置（hover: hover 且 pointer: fine），觸控點擊不會殘留；用 :hover，同一時間只會有一個。
+   不改尺寸、位置、內容；未遇見的欄位只亮低調的輪廓光，不顯示任何隱藏資訊。
+   光暈 16px 以內，圖鑑內容區左右各留 16px，不會被裁切。 */
+.codex-card { transition: border-color 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease; } /* 亮起與熄滅都 0.08 秒（製作人指定） */
+@media (hover: hover) and (pointer: fine) {
+  .codex-card:hover {
+    animation: none; /* 可解鎖欄位原本的薄荷呼吸光暫停，避免兩種光疊在一起 */
+    border-color: rgba(214, 250, 255, 0.95);
+    box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.45), inset 0 0 0 1px rgba(170, 240, 255, 0.55),
+      0 0 0 1px rgba(170, 240, 255, 0.4), 0 0 9px 1px rgba(150, 235, 255, 0.55), 0 0 16px 1px rgba(150, 235, 255, 0.2);
+    filter: brightness(1.08);
+  }
+  .codex-card.unseen:hover {
+    border-color: rgba(170, 225, 245, 0.55);
+    box-shadow: inset 0 1px 0 rgba(230, 255, 250, 0.2), inset 0 0 0 1px rgba(170, 240, 255, 0.22),
+      0 0 0 1px rgba(170, 240, 255, 0.18), 0 0 9px 1px rgba(150, 235, 255, 0.22), 0 0 16px 1px rgba(150, 235, 255, 0.08);
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .codex-card { transition: none; }
+}
+
+/* ======================= 戰鬥暫停與二次確認（DESIGN.md 第六十三節）【暫定】 =======================
+   暫停／返回主選單確認／重新開始確認共用一個面板。深海螢光玻璃：深色霧面玻璃＋薄荷細邊；
+   安全的選項（繼續遊戲／取消）是薄荷主要按鈕，會中斷戰鬥的選項（返回主選單／重新開始）用低調的珊瑚色描邊，不用刺眼的警告效果。
+   z-index 60：蓋過特效層（50），暫停時停住的光點不會疊在面板上；點面板外面不會關閉（避免誤觸） */
+.pause-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(2, 14, 30, 0.6);
+  animation: pauseDim 0.2s ease-out both;
+}
+.pause-overlay[hidden] { display: none; }
+@keyframes pauseDim { from { opacity: 0; } to { opacity: 1; } }
+.pause-box {
+  width: min(360px, 100%);
+  padding: 22px 20px 20px;
+  border-radius: 22px;
+  text-align: center;
+  color: #eafffb;
+  background:
+    radial-gradient(120% 50% at 12% 0%, rgba(185, 232, 213, 0.12), transparent 55%),
+    linear-gradient(170deg, rgba(23, 75, 89, 0.97), rgba(7, 28, 43, 0.98));
+  border: 1px solid rgba(101, 220, 194, 0.55);
+  box-shadow: inset 0 1px 0 rgba(185, 232, 213, 0.5), 0 0 24px rgba(101, 220, 194, 0.18), 0 14px 40px rgba(0, 6, 18, 0.6);
+}
+.pause-box h2 { margin: 0 0 8px; font-size: 21px; }
+.pause-text { margin: 0 0 18px; font-size: 15px; line-height: 1.6; color: #c9f4ec; }
+.pause-overlay[data-mode="pause"] .pause-text { margin-bottom: 16px; }
+.pause-btns { display: flex; flex-direction: column; gap: 10px; }
+.pause-btns .btn { width: 100%; padding: 11px 16px; font-size: 16px; }
+.pause-btns .btn.pause-sub { font-size: 15px; }
+.pause-overlay:not([data-mode="pause"]) .pause-btns { flex-direction: row; } /* 確認面板：取消在左、確認在右（確認是薄荷主要按鈕；製作人指定） */
+#pausePanel .pause-btns .btn.pause-danger {
+  color: #ffd9d4;
+  background: linear-gradient(180deg, rgba(120, 52, 62, 0.45), rgba(70, 28, 40, 0.55));
+  border: 1px solid rgba(255, 150, 140, 0.5);
+  box-shadow: none;
+}
+#pausePanel .pause-btns .btn.pause-danger:hover:not(:disabled) { background: linear-gradient(180deg, rgba(140, 60, 70, 0.55), rgba(84, 34, 46, 0.62)); }
+.pause-btns .btn:disabled { opacity: 0.6; cursor: default; }
+@media (max-width: 420px) {
+  .pause-box { padding: 18px 16px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .pause-overlay { animation: none; } }
