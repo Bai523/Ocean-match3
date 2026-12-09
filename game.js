@@ -561,6 +561,13 @@
   function sfx(name, opts) {
     try { if (window.Sfx && typeof window.Sfx.play === 'function') window.Sfx.play(name, opts); } catch (e) { /* 忽略音效錯誤 */ }
   }
+  // 第一百一十九節：關卡音樂＝第 N 章一般主題（ch N_battle）或頭目變奏（ch N_boss）。
+  //   只看關卡資料的 boss: true（和紫色血條、隱藏背景剪影同一個判斷），不看怪物階級，所以有菁英怪的一般關卡仍是一般主題
+  //   第一百二十一節（製作人要求）：第 1 章恢復成第一百一十九節以前遊戲原本的戰鬥音樂 'battle'／頭目音樂 'boss'（audio.js 原始 TRACKS，逐字未改）
+  function levelMusic(lv) {
+    if (!lv.chapterIndex) return lv.boss ? 'boss' : 'battle';
+    return 'ch' + (lv.chapterIndex + 1) + (lv.boss ? '_boss' : '_battle');
+  }
   function music(track) {
     try { if (window.Sfx && typeof window.Sfx.music === 'function') window.Sfx.music(track); } catch (e) { /* 忽略 */ }
   }
@@ -1368,7 +1375,7 @@
     fallbackFx.push({ text, x, y, t: 0, color });
   }
   // ---------- 隨機金幣池（CONFIG.coinPool，DESIGN.md 第三十九節）----------
-  // 開場就決定這一場的總額與掉落點；總額和時間、步數無關。levelCoins 是本場暫存，win() 時才加進 coins。
+  // 開場就決定這一場的總額與掉落點；總額和時間、步數無關。levelCoins 是本場受傷掉落的合計（第一百一十七節起每枚飛到金幣欄就入帳，不再等通關）。
   let coinPlan = null;
   function planCoinPool() {
     const lv = LEVELS[levelIndex], cp = CONFIG.coinPool;
@@ -1400,14 +1407,39 @@
       if (p.done || p.i !== i || (p.at > 0 ? ratio > p.at : m.hp > 0)) continue;
       p.done = true;
       if (p.kill) { m.bagN = (m.bagN || 0) + p.n; rec.coins += p.n; continue; } // 第一百零八節：擊倒掉落改成金幣袋（爆炸時掉出、收集到金幣欄才入帳）
-      levelCoins += p.n; rec.coins += p.n;
-      coinDrop(L.cx + (Math.random() - 0.5) * L.sz * 0.4, L.cy, p.n);
+      levelCoins += p.n; rec.coins += p.n; // levelCoins：本場怪物受傷掉落的合計（結算顯示用；第一百一十七節起每枚飛到金幣欄就入帳）
+      poolCoinDrop(L.cx + (Math.random() - 0.5) * L.sz * 0.4, L.cy, p.n);
       sfx('coin');
     }
     if (coinPlan.bag > 0 && !coinPlan.bagDone && monsters.every((x) => x.hp <= 0)) { // 幸運金幣袋：最後一隻倒下才揭曉
       coinPlan.bagDone = true;
       m.luckyN = coinPlan.bag; rec.coins += coinPlan.bag; // 第一百零八節：幸運金幣袋是另一袋，跟最後一隻的擊倒金幣袋一起掉出（提示文字改在掉出時）
     }
+  }
+
+  // ---------- 受傷掉落金幣：飛到金幣欄就入帳（DESIGN.md 第一百一十七節）----------
+  // 每枚金幣 = 1 金幣，光點抵達金幣欄時入帳 1。還在飛的（換關、輸贏、回選單）由 flushBags → flushPoolCoins 一次入帳；
+  // 每筆掉落記錄剩下幾枚未入帳（left），抵達和清算都從 left 扣，同一枚不會入帳兩次。
+  let poolDrops = [], poolSaveT = 0;
+  function creditPool(d, n) {
+    n = Math.min(n, d.left);
+    if (n <= 0) return;
+    d.left -= n; coins += n;
+    updateHud();
+    clearTimeout(poolSaveT); poolSaveT = setTimeout(saveGame, 300); // 一串金幣連續抵達：合併成一次存檔
+    if (!d.left) poolDrops = poolDrops.filter((x) => x !== d);
+  }
+  function flushPoolCoins() {
+    const list = poolDrops; poolDrops = [];
+    let any = false;
+    for (const d of list) if (d.left > 0) { coins += d.left; d.left = 0; any = true; }
+    if (any) { clearTimeout(poolSaveT); saveGame(); updateHud(); }
+  }
+  function poolCoinDrop(x, y, n) {
+    const d = { left: n };
+    poolDrops.push(d);
+    if (has('spawnCoinDrop')) Art.spawnCoinDrop(x, y, n, () => creditPool(d, 1));
+    else { fallbackFx.push({ text: `+${n} 金幣`, x, y: y + 20, t: 0, color: '#ffd23d' }); creditPool(d, n); }
   }
 
   function coinDrop(x, y, count) {
@@ -1550,6 +1582,7 @@
   }
   // 失敗、重開、換關、回主選單：沒入帳的立即入帳，全部移除（不留到下一場，也不會重複入帳）
   function flushBags() {
+    flushPoolCoins(); // 第一百一十七節：還在飛的受傷掉落金幣一起入帳
     for (const b of bags) { creditBag(b); b.el.remove(); }
     bags = [];
     bagsOpen = false;
@@ -2596,7 +2629,7 @@
     const reward = clearReward(lv); // 首次通關固定；重玩依該關通關次數遞減（不看時間與星數）
     flushBags(); // 保險：正常流程在這之前已收完
     const lucky = levelLucky; // 幸運金幣袋已收進金幣欄（第一百零八節）
-    coins += reward + levelCoins; // 怪物掉落的金幣通關才入帳
+    coins += reward; // 第一百一十七節：怪物受傷掉落的金幣已在飛到金幣欄時入帳（levelCoins 只是結算顯示）
     save.clears[lv.id] = clearsOf(lv.id) + 1;
     // 最佳紀錄：星數取最高、時間取最短（星數不重複累加）
     const chaptersBefore = unlockBaseline || CONFIG.chapters.map((c, i) => chapterUnlocked(i)); // 救援戰在演出時就記下救出，所以用救出前的解鎖狀態
@@ -2623,13 +2656,13 @@
     if (prev && newStars) note('最佳星數更新！');
     if (prev && newTime) note('最佳時間更新！');
     if (next.msg && !lv.final) note(next.msg); // 下一章還沒解鎖的提示；全破時改顯示全劇終說明
-    const total = reward + levelCoins + levelBag + levelGold; // 第一百零八節：金幣袋已入帳，只是合計顯示； 金海豚已在撞擊時入帳，這裡只是合計顯示（製作人指定算進合計）
+    const total = reward + levelCoins + levelBag + levelGold; // 第一百零八節：金幣袋已入帳，只是合計顯示；怪物受傷掉落也已入帳（第一百一十七節）； 金海豚已在撞擊時入帳，這裡只是合計顯示（製作人指定算進合計）
     const row = (label, value, extra = '') => `<div class="rp-row"><span class="rp-label">${label}${extra}</span><span class="rp-val">+${value} 金幣</span></div>`;
     showOverlay(lv.final ? '全劇終' : lastInChapter ? `${lv.chapter}完成！` : '過關！', '★'.repeat(stars) + '☆'.repeat(3 - stars),
       `<div class="rp-time">通關時間 <b>${fmtTime(elapsed)}</b><small>三星 ${fmtTime(t3)} 內 · 二星 ${fmtTime(t2)} 內</small></div>` +
       `<div class="rp-rows">` +
         row(first ? '首次通關獎勵' : '通關獎勵', reward) +
-        row('怪物掉落', levelCoins) +
+        (levelCoins > 0 ? row('怪物掉落', levelCoins, '<span class="rp-tag">已入帳</span>') : row('怪物掉落', levelCoins)) + // 第一百一十七節：已在戰鬥中入帳
         (levelBag > 0 ? row('擊倒金幣袋', levelBag, `<span class="rp-tag">${lucky ? '含幸運金幣袋・' : ''}已入帳</span>`) : '') +
         (levelGold > 0 ? row('金海豚召喚', levelGold, '<span class="rp-tag">已入帳</span>') : '') +
       `</div>` +
@@ -3497,10 +3530,12 @@
     badge.textContent = n.ready ? `${n.ready}` : '';
   }
   let codexDetailType = null;
+  let codexListScroll = 0; // 第一百二十二節：進入詳細頁前圖鑑列表的捲動位置（真正捲動的是 .codex-body）；只存在記憶體，不寫存檔
   function openCodex() {
     $('codexPanel').hidden = false;
     document.body.classList.add('codex-open');
     renderCodex();
+    codexListScroll = 0; // 每次打開圖鑑仍從最上方開始（和原本相同）
     codexShowDetail(null);
   }
   function closeCodex() {
@@ -3540,11 +3575,16 @@
     });
   }
   function codexShowDetail(type) {
+    const body = $('codexGrid').parentNode; // .codex-body：列表與詳細頁共用的捲動容器
+    if (type && !$('codexGrid').hidden) codexListScroll = body.scrollTop; // 第一百二十二節：從列表進詳細頁前記下位置
     codexDetailType = type;
     const det = $('codexDetail');
     $('codexGrid').hidden = !!type;
     det.hidden = !type;
     $('codexFoot').hidden = !type; // 「返回圖鑑」在面板右下角，只在詳細頁顯示（第五十九節）
+    // 第一百二十二節：同一個同步步驟裡切換顯示並設定捲動（瀏覽器在畫下一格前才排版），不會先閃到最上方；
+    //   列表的圖都是同步畫在固定大小的 canvas 上，沒有延遲載入造成的高度變化
+    body.scrollTop = type ? 0 : codexListScroll;
     if (!type) return;
     const e = CODEX_LIST.find((x) => x.type === type);
     const r = codexRec(type);
@@ -4466,8 +4506,8 @@
   function updateHud() {
     const lv = LEVELS[levelIndex];
     const cur = monsters.reduce((a, m) => a + m.hp, 0), tot = monsters.reduce((a, m) => a + m.maxHp, 0);
-    setText('levelLabel', `${lv.chapter} ${lv.id}`);
-    setText('coins', levelCoins > 0 && !over ? `${coins} +${levelCoins}` : coins); // +N：本場掉落、通關才入帳
+    setText('levelChapter', lv.chapter); setText('levelLabel', lv.id); // 第一百一十八節：上「第 X 章」、下關卡編號
+    setText('coins', coins); // 第一百一十七節：只顯示目前持有的金幣總數
     setWidth('monsterHpBar', tot ? (cur / tot) * 100 : 0);
     setText('monsterHpText', `${cur} / ${tot}`);
     { // 第一百零六節：玩家血條「扣血」時放慢（只改顯示；實際血量與文字照樣立即更新），回血／換關照舊 0.35 秒
@@ -4892,7 +4932,7 @@
     elapsed = 0;
     killTime = null;
     $('timer').textContent = fmtTime(0);
-    music(LEVELS[levelIndex].boss ? 'boss' : 'battle');
+    music(levelMusic(LEVELS[levelIndex])); // 第一百一十九節：依章節＋是否正式頭目關選曲（菁英怪不影響）
     lastHeals = []; lastJellify = null; stunLog = []; lastGuard = []; lureLog = [];
     document.querySelector('.monster-hp').classList.toggle('boss-hp', !!LEVELS[levelIndex].boss); // 頭目戰：總血量條改紫色
     lastAttacks = [];

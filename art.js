@@ -5856,12 +5856,13 @@ window.Art = (() => {
     if (crit) mfx.push({ type: 'hit', x: cx, y: cy, t: 0, life: 0.35, color: '#ffb020', big: true }); // 爆擊：多一圈橘色命中閃光
   }
 
-  function spawnCoinDrop(cx, cy, count = 1) {
+  // onArrive（選用）：每枚金幣飛到金幣欄時呼叫一次（第一百一十七節：受傷掉落金幣在這時入帳）
+  function spawnCoinDrop(cx, cy, count = 1, onArrive) {
     for (let i = 0; i < count; i++) {
       mfx.push({
         type: 'coin', x: cx, y: cy, t: 0, life: 1.3, floorY: null,
         vx: (Math.random() - 0.5) * 140, vy: -(140 + Math.random() * 110),
-        spin: Math.random() * TAU, flown: false,
+        spin: Math.random() * TAU, flown: false, onArrive: typeof onArrive === 'function' ? onArrive : null,
       });
     }
   }
@@ -5898,7 +5899,7 @@ window.Art = (() => {
       f.t += dt;
       if (f.t >= f.life) {
         // 金幣落地後飛到上方金幣欄
-        if (f.type === 'coin' && !f.flown) flyCoinToCounter(ctx.canvas, f.x, f.y);
+        if (f.type === 'coin' && !f.flown) flyCoinToCounter(ctx.canvas, f.x, f.y, f.onArrive);
         mfx.splice(i, 1);
         continue;
       }
@@ -6184,11 +6185,11 @@ window.Art = (() => {
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushOrbs(); });
 
-  function flyCoinToCounter(canvas, x, y) {
+  function flyCoinToCounter(canvas, x, y, onArrive) {
     const target = document.getElementById('coins');
-    if (!target) return;
+    if (!target) { if (onArrive) onArrive(); return; }
     const a = canvas.getBoundingClientRect(), b = target.getBoundingClientRect();
-    spawnOrb(a.left + x, a.top + y, b.left + b.width * 0.2, b.top + b.height / 2, ORB_COLOR.coin, 'coin');
+    spawnOrb(a.left + x, a.top + y, b.left + b.width * 0.2, b.top + b.height / 2, ORB_COLOR.coin, 'coin', onArrive);
   }
 
   // 水母光點：發光的小傘頭 + 三條飄動的觸手尾巴

@@ -193,7 +193,6 @@ body[data-ch="5"]::before { filter: brightness(1.4); }
 .stat .value { font-size: 22px; font-weight: 800; text-shadow: 0 2px 0 #0b2547; }
 
 /* ---- 計時器旁的即時星級預覽 ---- */
-.timer-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .star-preview {
   display: inline-flex; gap: 1px;
   padding: 1px 6px; border-radius: 10px;
@@ -542,8 +541,19 @@ body[data-ch="5"]::before { filter: brightness(1.4); }
 /* ===================== 打怪第一階段 ===================== */
 
 /* 上方資訊列：關卡、計時、金幣 */
-#levelLabel { font-size: 18px; }
-#timer::before,
+/* 第一百一十八節：章節欄「第 X 章」（小）／關卡編號（大）上下兩行；章節欄、金幣欄內容水平＋垂直置中。格子位置與三欄等寬不變 */
+.stat.level-stat, .stat.coin-stat { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+#levelChapter { font-size: 13px; font-weight: 700; white-space: nowrap; }
+#levelLabel { font-size: 22px; line-height: 1.15; white-space: nowrap; }
+/* 時間欄：左「時間」、右「星星」兩個等寬小欄，各自 圖示＋標籤 在上、數值在下，內容置中 */
+.stat.timer-stat { display: flex; align-items: stretch; padding: 6px 4px; }
+.ts-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.ts-col + .ts-col { border-left: 1px solid rgba(160, 240, 255, 0.18); }
+.ts-col .label { white-space: nowrap; }
+#timer { line-height: 1.15; white-space: nowrap; }
+.ts-col > #timer, .ts-col > .star-preview { min-height: 26px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; } /* 兩欄數值列同高：標籤、數值上下對齊 */
+.ts-time::before,
+.ts-star::before,
 #coins::before {
   content: "";
   display: inline-block;
@@ -554,13 +564,18 @@ body[data-ch="5"]::before { filter: brightness(1.4); }
   background-repeat: no-repeat;
   background-size: contain;
 }
-#timer::before {
+.ts-time::before,
+.ts-star::before { width: 1.05em; height: 1.05em; margin-right: 3px; vertical-align: -0.2em; }
+.ts-star::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z' fill='%23ffd23d' stroke='%238a5a00' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.ts-time::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='11' r='7.5' fill='%23e3f7ff' stroke='%230b2547' stroke-width='2'/%3E%3Cpath d='M10 6v5l3 2' fill='none' stroke='%230b2547' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='8' y='0.5' width='4' height='3' rx='1' fill='%230b2547'/%3E%3C/svg%3E");
 }
 #coins::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='%23ffc928' stroke='%238a5a00' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.5' fill='none' stroke='%23fff6b0' stroke-width='1.6'/%3E%3C/svg%3E");
 }
-#coins { color: #ffe066; }
+#coins { color: #ffe066; white-space: nowrap; } /* 第一百一十八節：圖示和數字不分行 */
 
 /* 怪物區 */
 .battle { margin-top: 10px; }
@@ -1332,9 +1347,24 @@ body[data-ch="7"] { --rp-top: rgba(62, 34, 96, 0.95); --rp-bot: rgba(24, 12, 42,
   .level-best span { display: block; }
   .level-best .lb-sep { display: none; }
   /* 戰鬥畫面：關卡名稱與下方按鈕不斷行 */
-  #levelLabel { font-size: 16px; white-space: nowrap; }
+  #levelLabel { font-size: 18px; white-space: nowrap; }
+  #timer { font-size: 18px; }
+  .stat.timer-stat { padding: 6px 2px; }
+  .ts-col > #timer, .ts-col > .star-preview { min-height: 23px; }
+  .pstar { font-size: 15px; }
+  .star-preview { padding: 1px 4px; }
   .controls { gap: 8px; margin-top: 10px; }
   .controls .btn { padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+}
+
+/* 第一百一十八節：很窄的手機（360px 以下）時間欄兩小欄再縮一級，避免數字、星星超出 */
+@media (max-width: 360px) {
+  #timer { font-size: 16px; }
+  .pstar { font-size: 13px; }
+  .star-preview { padding: 1px 3px; }
+  .ts-col .label { font-size: 11px; }
+  #levelLabel { font-size: 17px; }
+  #coins { font-size: 18px; }
 }
 
 /* ===== 手機效能（DESIGN.md 第五十八節） ===== */
