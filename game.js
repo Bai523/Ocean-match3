@@ -2533,6 +2533,12 @@
   //   tf＝視差動畫改用 transform（JS 的位移改寫在 translate）；rng＝範圍改用預設的「0～可捲動最大值」；tfrng＝兩者都改（和背景完全相同的做法）
   const FG_TF = AB.has('tf') || AB.has('tfrng'), FG_RNG = AB.has('rng') || AB.has('tfrng');
   let fgMaxSet = -1;
+  // 第九十六節：容許手機主執行緒的捲動位置比畫面落後幾次更新（實測模擬：落後 2 次開始有泡泡在畫面內消失、4 次時大量在畫面內冒出；取 6 次留餘量）
+  const FG_LAG = 6;
+  // 第九十七節（第九十九節改回）：手機（主要指標是觸控，沿用專案既有的 (pointer: coarse) 判斷，與手機音效解鎖相同）停用滑動視差：
+  //   泡泡只保留自身的上浮與擺動（CSS 動畫），頁面捲動不再改變泡泡位置，也不回收、不換算。電腦版完全照舊
+  const FG_STILL = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if (FG_STILL) document.body.classList.add('fg-still');
   const FG_SDA = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()') && CSS.supports('animation-range: 0px 1px'));
   const fgWorld = new WeakMap(); // 泡泡元素 → { y, T, X, S, d0, off, dms, dur, vh, k, dist, top, s, dxv, an, lead }
   const fgDbg = { scrolls: 0, updates: 0, lastDy: 0, rebases: 0, hist: [] };
@@ -2619,9 +2625,12 @@
   //   idle：停手後整理。不加額外距離；滑動時放得太遠的泡泡（在下緣外、往上浮）拉回到下緣外剛好看不到處，畫面不會變稀疏
   function fgSettle(el, w, p, dir, idle) {
     const cy = w.top - p * w.dist + w.T, pad = w.s / 2 + 12; // pad：半徑＋光暈與擺動的餘量
-    const lead = FG_SDA && !idle ? Math.min(w.vh * 0.3, w.lead * 2) : 0;
-    if (cy < -pad && dir <= 0) fgPlace(el, w, p, w.vh + pad + lead, false);
-    else if (cy > w.vh + pad && dir > 0) fgPlace(el, w, p, -pad - lead, false);
+    // 第九十六節：手機主執行緒的捲動位置會落後畫面（合成器）幾格。放到對面邊緣外時多留「落後 FG_LAG＋1 次更新」的捲動距離，
+    //   否則畫面已經多捲了一段，泡泡會直接出現在畫面裡（原本只留 2 次、最多 0.3 畫面高；現在最多 0.8 畫面高）
+    const lead = FG_SDA && !idle ? Math.min(w.vh * 0.8, w.lead * (FG_LAG + 1)) : 0;
+    const out = pad + (FG_SDA && !idle ? Math.min(w.vh * 0.8, w.lead * FG_LAG) : 0); // 與 fgWorldUpdate 相同的離場距離（第九十六節）
+    if (cy < -out && dir <= 0) fgPlace(el, w, p, w.vh + pad + lead, false);
+    else if (cy > w.vh + out && dir > 0) fgPlace(el, w, p, -pad - lead, false);
     else if (idle && cy > w.vh + pad + 2) fgPlace(el, w, p, w.vh + pad, false);
     else fgPlace(el, w, p, cy, true);
   }
@@ -2664,7 +2673,7 @@
     if (left && document.body.classList.contains('screen-menu')) fgIdleTimer = setTimeout(fgRebaseAll, 500);
   }
   function fgWorldUpdate() {
-    if (!document.body.classList.contains('screen-menu') || reduceMotion.matches) return;
+    if (FG_STILL || !document.body.classList.contains('screen-menu') || reduceMotion.matches) return; // 手機不做捲動視差（第九十七、九十九節）
     // 高度用泡泡容器的實際高度（CSS 100lvh＝和關鍵影格裡的 vh 同一個基準），第八十六節
     const box = document.querySelector('.fg-bubbles');
     const y = window.scrollY, vh = box ? box.clientHeight : window.innerHeight;
@@ -2684,8 +2693,11 @@
       const p = fgProgress(el, w);
       if (p === null) { if (!FG_SDA) fgApply(el, w); continue; }
       const cy = w.top - p * w.dist + w.T, pad = w.s / 2 + 12, dir = -dy; // dy>0：視角下移，泡泡往上
+      // 第九十六節：這裡的 cy 是用主執行緒的捲動位置算的，手機上會比畫面落後幾格 → 要超出邊緣再多「落後 FG_LAG 次更新」的距離才算離開，
+      //   否則畫面上還看得到的泡泡會被收走（突然消失）。晚一點回收看不出來（泡泡已在畫面外）
+      const out = pad + (FG_SDA ? Math.min(vh * 0.8, w.lead * FG_LAG) : 0);
       // 正在離開畫面 → 回收到對面邊緣外；動畫快跑完一圈（進度 > 0.97）而循環後的位置在畫面內 → 先換算，避免動畫循環時在畫面內跳一個週期
-      if ((cy < -pad && dir <= 0) || (cy > vh + pad && dir > 0) || (p > 0.97 && fgWrapVisible(w, cy))) fgSettle(el, w, p, dir, false);
+      if ((cy < -out && dir <= 0) || (cy > vh + out && dir > 0) || (p > 0.97 && fgWrapVisible(w, cy))) fgSettle(el, w, p, dir, false);
       else if (!FG_SDA) fgApply(el, w); // 平常只改位移，不碰動畫（第八十八節）；合成器模式下完全不寫
     }
     if (moved) { const now = performance.now(); fgDbg.hist.push([now, Math.abs(fgDbg.lastDy)]); while (fgDbg.hist.length && now - fgDbg.hist[0][0] > 2000) fgDbg.hist.shift(); }

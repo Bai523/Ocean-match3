@@ -147,9 +147,6 @@ body.theme-deepsea.theme-menu.screen-menu .fg-bubbles {
 }
 /* 第八十節：中、遠景泡泡依視差在面板後方 → 另一層 z-index 0（背景／剪影 −1 之上、面板 .app 1 之下） */
 body.theme-deepsea.theme-menu.screen-menu .fg-bubbles.fg-back { z-index: 0; }
-/* 第九十五節：前景（近景）容器自成合成圖層，確保手機瀏覽器一定把它畫在面板上方（製作人回報大泡泡滑動時偶爾被面板蓋住又出現）。
-   只影響圖層，外觀不變 */
-body.theme-deepsea.theme-menu.screen-menu .fg-bubbles:not(.fg-back) { will-change: transform; }
 .fg-bubble {
   position: absolute;
   left: var(--x, 50%);
@@ -247,6 +244,9 @@ body.theme-deepsea.theme-menu.screen-menu .fg-bubbles:not(.fg-back) { will-chang
   body.ab-rng .fg-bubble { animation-name: fgParR; animation-range: normal; }
   body.ab-tfrng .fg-bubble { animation-name: fgParTR; animation-range: normal; }
 }
+/* 第九十七節（第九十九節改回）：手機（game.js 依 (pointer: coarse) 加 body.fg-still）停用滑動視差：外層不跟捲動位移，
+   上浮（中層 <b>）與擺動（內層 <i>）動畫不受影響 */
+body.fg-still .fg-bubble { animation: none !important; translate: none; }
 @media (prefers-reduced-motion: reduce) {
   body.theme-deepsea.theme-menu.screen-menu .fg-bubbles { display: none; }
 }
