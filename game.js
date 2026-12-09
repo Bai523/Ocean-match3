@@ -45,7 +45,7 @@
     //   停頓加在標點（或緊接在後的 」』） 等收尾符號）顯示之後；最後一個字之後不停頓
     story: { typeCps: 16, guardSec: 0.25, fadeSec: 0.3, punctPause: { '，': 0.12, ',': 0.12, '、': 0.12, '。': 0.22, '？': 0.25, '?': 0.25, '！': 0.25, '!': 0.25 } },
     // 海豚大合體（海豚 + 道具）：撞擊時每隻活著的怪物受到最大生命值 × ratio 的傷害
-    dolphinSuper: { ratio: 0.5 },
+    dolphinSuper: { ratio: 1 / 3 }, // 海豚大合體／金海豚召喚：每隻存活怪物受最大生命值 1/3（約 33.3%）傷害（第一百零五節，原 0.5）
     // 玩家危險階段（DESIGN.md 第四十三、四十四節）：怪物攻擊動畫速度與畫面四周紅色光暈共用這張表，階段才不會不一致。
     //   由上往下取第一個「玩家目前 HP ÷ 最大 HP ≥ hp」的階段。glow：紅光透明度在 lo～hi 之間以 period 秒為一次變化，
     //   wave = breath（緩慢呼吸）／flash（規律閃爍）／beat（心跳脈動）；shake：紅光層晃動幅度（px，只晃紅光，不晃棋盤）。
@@ -542,6 +542,8 @@
   const GRAVITY = 32;             // 掉落加速度（格/秒²），舊值 45
   const LAND_BOUNCE = 0.1;        // 落地回彈高度（格），掉得越快彈越高，最多這麼高
   const LAND_BOUNCE_TIME = 0.16;  // 落地回彈時間（秒）
+  // 第一百零一節：格擋／閃避獎勵道具的轉變提示【暫定】：外框發光＋一次輕微彈跳，全長 REWARD_FX_TIME 秒後自然淡出
+  const REWARD_FX_TIME = 0.7, REWARD_BOUNCE_TIME = 0.35, REWARD_BOUNCE = 0.18;
   const MATCH_SHOW = 0.1;         // 組合辨識展示（秒）【暫定】：消除前先把這一波連成的組合框出來、微微脈動，之後才開始消除（使用者要求再縮短：0.25 → 0.15 → 0.1）
   const CLEAR_DELAY = 0.3;        // 消除前停頓（秒），舊值 0.25 → 0.35；加入組合辨識展示後縮短為 0.3，避免整體節奏變慢太多
   const CLEAR_DELAY_SPECIAL = 0.45;// 有道具發動時的停頓（秒），舊值 0.4 → 0.5；同上縮短為 0.45
@@ -906,6 +908,7 @@
       return;
     }
     pa.swapping = pb.swapping = false;
+    bagsOpen = false; collectAllBags('auto'); // 第一百零八節：下一個攻擊環節開始 → 地上還沒收的金幣袋自動飛向金幣欄
     lastEvents = [];
     lastAttacks = [];
     if (debug) $('debugLog').textContent = '';
@@ -945,6 +948,8 @@
     if (monsters.every((m) => !alive(m))) {
       await waitUntil(token, () => monsters.every((m) => (m.deadT == null && !m.dieQueued) || m.deadT >= 1), deathTotal() + 1.6); // 等死亡動畫（晃動＋漂落）播完
       if (token !== battleToken) return;
+      await lootPhase(token, true); // 第一百零九節：過關前也進入收集階段（點擊或 5 秒自動），全部入帳才結算
+      if (token !== battleToken) return;
       if (rescueState === 'running') {
         await rescueSuccess(); // 救援成功演出：籠子打開 → 對話
         if (token !== battleToken) return;
@@ -965,6 +970,10 @@
         if (token !== battleToken) return;
       }
       if (playerHp <= 0) lose();
+      else {
+        await lootPhase(token); // 第一百零九節：攻擊與怪物回合都結束 → 戰利品收集階段（全部入帳才恢復三消）
+        if (token !== battleToken) return;
+      }
     }
     saveGame(); // 怪物掉的金幣也存起來
     busy = false;
@@ -1157,7 +1166,7 @@
   // 金海豚：攻擊、動畫、結算順序完全沿用海豚大合體，只多「撞擊完成後 + 本關 firstClear 金幣」（立即入帳並存檔，每次召喚只發一次）
   // 1. 全盤消除：所有方塊消失，但不引爆盤面上的道具、不觸發生物效果（避免多餘連鎖）
   // 2～3. 海洋漩渦登場，巨大海豚衝出撞向怪物群（Art.spawnDolphinStrike）
-  // 4. 撞擊時，每隻活著的怪物受到「最大生命值 × 50%（CONFIG.dolphinSuper.ratio）」傷害（無視防禦，不超過剩餘血量）
+  // 4. 撞擊時，每隻活著的怪物受到「最大生命值 × 1/3（約 33.3%，CONFIG.dolphinSuper.ratio）」傷害（無視防禦，不超過剩餘血量）
   async function dolphinSuper(combo) {
     const token = battleToken;
     const rec = {
@@ -1198,7 +1207,7 @@
       });
       sfx('orbHit', { kind: 'pierce', amount: ev.superHits.reduce((s, h) => s + h.damage, 0) });
       if (golden) ev.goldCoins = goldenReward(); // 撞擊完成後才發放；impact 只會被呼叫一次（finish 的 done 旗標）
-      if (debug) logLine(`🐬 海豚大合體：${ev.superHits.map((h) => `${h.monster} −${h.damage}（最大 ${h.maxHp} × ${Math.round(CONFIG.dolphinSuper.ratio * 100)}%）→ ${h.hpAfter}`).join('、')}`);
+      if (debug) logLine(`🐬 海豚大合體：${ev.superHits.map((h) => `${h.monster} −${h.damage}（最大 ${h.maxHp} × ${(CONFIG.dolphinSuper.ratio * 100).toFixed(1)}%）→ ${h.hpAfter}`).join('、')}`);
     };
     await new Promise((res) => {
       let done = false, timer = 0;
@@ -1374,7 +1383,7 @@
       pts.push({ i, at: 0, w: 0.5 + Math.random(), kill: true }); // 擊倒時一定掉
     });
     if (spread < pts.length) { // 金幣比掉落點少：優先保留擊倒點
-      pts.sort((a, b) => (b.kill - a.kill) || (b.w - a.w));
+      pts.sort((a, b) => (!!b.kill - !!a.kill) || (b.w - a.w)); // 2026-12-09 修正：一般掉落點沒有 kill 欄位，原本相減得到 NaN、排序失效，擊倒點可能被刪掉（重玩金幣池變小時金幣袋會不見）
       pts = pts.slice(0, spread);
     }
     const sumW = pts.reduce((s, p) => s + p.w, 0);
@@ -1390,22 +1399,257 @@
     for (const p of coinPlan.pts) {
       if (p.done || p.i !== i || (p.at > 0 ? ratio > p.at : m.hp > 0)) continue;
       p.done = true;
+      if (p.kill) { m.bagN = (m.bagN || 0) + p.n; rec.coins += p.n; continue; } // 第一百零八節：擊倒掉落改成金幣袋（爆炸時掉出、收集到金幣欄才入帳）
       levelCoins += p.n; rec.coins += p.n;
       coinDrop(L.cx + (Math.random() - 0.5) * L.sz * 0.4, L.cy, p.n);
       sfx('coin');
     }
     if (coinPlan.bag > 0 && !coinPlan.bagDone && monsters.every((x) => x.hp <= 0)) { // 幸運金幣袋：最後一隻倒下才揭曉
       coinPlan.bagDone = true;
-      levelCoins += coinPlan.bag; rec.coins += coinPlan.bag;
-      coinDrop(L.cx, L.cy - L.sz * 0.2, coinPlan.bag);
-      addFloat('幸運金幣袋！', 0.4, COLS / 2 - 0.5, true, 1.6);
-      sfx('unlock'); setTimeout(() => sfx('coin'), 120);
+      m.luckyN = coinPlan.bag; rec.coins += coinPlan.bag; // 第一百零八節：幸運金幣袋是另一袋，跟最後一隻的擊倒金幣袋一起掉出（提示文字改在掉出時）
     }
   }
 
   function coinDrop(x, y, count) {
     if (has('spawnCoinDrop')) return Art.spawnCoinDrop(x, y, count);
     fallbackFx.push({ text: `+${count} 金幣`, x, y: y + 20, t: 0, color: '#ffd23d' });
+  }
+
+  // ---------- 怪物死亡掉落金幣袋（DESIGN.md 第一百零八節）----------
+  // 金額：隨機金幣池裡這隻怪物的「擊倒掉落」（第三十九節，數值不變）；最後一隻另有幸運金幣袋時多掉一袋（幸運袋）。
+  // 流程：死亡爆炸那一刻（spawnDeathFall 的 onBoom）在怪物位置出現 → 往下掉到戰鬥區下方沙地、輕彈 → 在地上等待（呼吸金光）
+  //   → 第一百零九節起：這一步的攻擊與怪物回合結束後進入「戰利品收集階段」（lootPhase）：棋盤鎖定、維持變暗，袋子閃爍可點；
+  //   點一下飛向金幣欄；BAG.autoSec 秒沒點就全部自動收；全部入帳才恢復三消。過關前同樣收完才結算。
+  // 入帳：飛到金幣欄那一刻直接加進錢包並存檔（製作人指定：抵達就進錢包，失敗也保留）。每袋只入帳一次（credited）。
+  // 失敗、重新開始、換關、回主選單：還沒入帳的袋子立即入帳並移除，不會留到下一場。
+  const BAG = { size: 0.55, min: 34, max: 58, drop: 0.62, drift: 0.5, ground: 0.95, bounce: [0.2, 0.07], bounceT: [0.2, 0.12],
+    fly: 0.55, gap: 0.15, flyScale: 0.35,
+    autoSec: 5, // 第一百零九節：收集階段多久沒點就自動收集全部（秒）【暫定，初始測試值；只在 lootPhase() 用到】
+    tier: { minion: { k: 1, max: 58 }, elite: { k: 1.08, max: 62 }, boss: { k: 1.15, max: 68 } } }; // 【暫定】大小（怪物的 0.55 倍）、掉落 0.62 秒、飛行 0.55 秒、自動收集每袋錯開 0.15 秒；階級只影響外觀
+  // 第一百零九節：金幣袋階級＝怪物階級（沿用圖鑑的分類：art.js 標 boss 的是頭目，CONFIG.minions 定位含「菁英」的是菁英，其餘小兵）。只換外觀，不影響金額
+  function bagTier(m) {
+    if (Art.MONSTERS && Art.MONSTERS[m.type] && Art.MONSTERS[m.type].boss) return 'boss';
+    return /菁英/.test((CONFIG.minions[m.type] || {}).role || '') ? 'elite' : 'minion';
+  }
+  // 三種造型（輪廓與裝飾都不同）：小兵＝綁紅繩的布袋；菁英＝藍緞帶蝴蝶結＋金邊下擺＋盾牌徽章；頭目＝袋口冒出金幣、頂著王冠、金腰帶＋寶石＋鉚釘
+  const BAG_SVG = (tier, lucky) => {
+    const g = `bagG-${tier}-${lucky ? 1 : 0}`;
+    const cloth = { minion: ['#f2c27a', '#c98a3c', '#7d4f1e'], elite: ['#8fc4ff', '#3f78d0', '#1c3a7a'], boss: ['#d99bff', '#8a3fd0', '#3e1270'] }[tier];
+    const c = lucky ? ['#fff3a8', '#f7b733', '#b86e00'] : cloth;
+    const grad = `<defs><radialGradient id="${g}" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="${c[0]}"/><stop offset="0.6" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>`;
+    const shine = '<path d="M17 34 Q15 40 17 45" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linecap="round"/>';
+    if (tier === 'elite') return `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">${grad}
+    <path d="M23 20 Q32 24 41 20 L44 11 Q38 14 35 8 Q32 12 29 8 Q26 14 20 11 Z" fill="url(#${g})" stroke="#13254a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M23 21 Q6 33 8 47 Q10 60 32 60 Q54 60 56 47 Q58 33 41 21 Z" fill="url(#${g})" stroke="#13254a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M9.5 50 Q32 58 54.5 50" fill="none" stroke="#ffd23d" stroke-width="4"/><path d="M10 50 Q32 58 54 50" fill="none" stroke="#8a5a00" stroke-width="1" stroke-dasharray="2 3"/>
+    <path d="M30 22 Q17 13 16 21 Q16 29 30 24 Z" fill="#ffd23d" stroke="#7a4a00" stroke-width="1.8" stroke-linejoin="round"/><path d="M34 22 Q47 13 48 21 Q48 29 34 24 Z" fill="#ffd23d" stroke="#7a4a00" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M30 24 L26 33 L29.5 31.5 L31 35 L32 25 Z" fill="#ffd23d" stroke="#7a4a00" stroke-width="1.4" stroke-linejoin="round"/><path d="M34 24 L38 33 L34.5 31.5 L33 35 L32 25 Z" fill="#ffd23d" stroke="#7a4a00" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="32" cy="22.8" r="3.4" fill="#ffe27a" stroke="#7a4a00" stroke-width="1.6"/>
+    <path d="M32 34 L42 37 Q42 47 32 52 Q22 47 22 37 Z" fill="#eef3f8" stroke="#3c4a62" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M32 37.5 L33.9 41.6 L38.3 42 L35 44.9 L36 49.2 L32 47 L28 49.2 L29 44.9 L25.7 42 L30.1 41.6 Z" fill="#ffc928" stroke="#8a5a00" stroke-width="1" stroke-linejoin="round"/>${shine}</svg>`;
+    if (tier === 'boss') return `<svg viewBox="0 -8 64 72" width="100%" height="100%" aria-hidden="true">${grad}
+    <circle cx="24" cy="15" r="5.5" fill="#ffd23d" stroke="#8a5a00" stroke-width="1.6"/><circle cx="41" cy="15.5" r="5.5" fill="#ffd23d" stroke="#8a5a00" stroke-width="1.6"/>
+    <path d="M22 11 L23.5 -2 L28 4 L32 -6 L36 4 L40.5 -2 L42 11 Z" fill="#ffd23d" stroke="#7a4a00" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="32" cy="-3.5" r="2" fill="#ff4a6a"/><circle cx="23.7" cy="0" r="1.6" fill="#5ad1ff"/><circle cx="40.3" cy="0" r="1.6" fill="#5ad1ff"/><path d="M22.5 9 L41.5 9" stroke="#b07a00" stroke-width="2"/>
+    <path d="M21 21 Q32 27 43 21 L47 13 Q32 18 17 13 Z" fill="url(#${g})" stroke="#2a0a4a" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M22 22 Q2 34 5 49 Q8 63 32 63 Q56 63 59 49 Q62 34 42 22 Z" fill="url(#${g})" stroke="#2a0a4a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M7 40 Q32 49 57 40" fill="none" stroke="#ffd23d" stroke-width="5"/><path d="M7.5 40 Q32 49 56.5 40" fill="none" stroke="#8a5a00" stroke-width="1"/>
+    <circle cx="15" cy="43.2" r="2.3" fill="#fff3b0" stroke="#8a5a00" stroke-width="1"/><circle cx="49" cy="43.2" r="2.3" fill="#fff3b0" stroke="#8a5a00" stroke-width="1"/>
+    <path d="M32 38 L40 47 L32 58 L24 47 Z" fill="#ff4a6a" stroke="#7a0a20" stroke-width="2" stroke-linejoin="round"/><path d="M32 41 L36 47 L32 47 Z" fill="rgba(255,255,255,.7)"/>
+    <path d="M55 22 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 Z M9 28 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1 Z" fill="#fff"/>${shine}</svg>`;
+    return `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">${grad}
+    <path d="M22 20 Q32 25 42 20 L46 12 Q40 15 36 9 Q32 13 28 9 Q24 15 18 12 Z" fill="url(#${g})" stroke="#4a2a08" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M23 21 Q8 34 10 48 Q12 60 32 60 Q52 60 54 48 Q56 34 41 21 Z" fill="url(#${g})" stroke="#4a2a08" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M21 21 Q32 26 43 21" fill="none" stroke="#d2302b" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="32" cy="43" r="10" fill="#ffd23d" stroke="#8a5a00" stroke-width="2"/><circle cx="32" cy="43" r="5.5" fill="none" stroke="#fff6b0" stroke-width="1.6"/>${shine}</svg>`;
+  };
+  let bags = [], bagsOpen = false, bagRaf = 0, bagLast = 0, bagLog = [], levelBag = 0, levelLucky = false, lootIdle = 0, lootLog = [];
+  const kickBags = () => { if (!bagRaf) bagRaf = requestAnimationFrame(bagTick); };
+  function canvasBox() { const r = mcanvas.getBoundingClientRect(); return { l: r.left + scrollX, t: r.top + scrollY, w: r.width, h: r.height, sx: r.width / mw }; }
+  // 怪物爆炸那一刻：在怪物位置生成這隻的金幣袋（每隻只生成一次）
+  function spawnBags(m, i, token) {
+    if (m.bagSpawned || token !== battleToken) return;
+    m.bagSpawned = true;
+    const list = [];
+    if (m.bagN > 0) list.push({ n: m.bagN, lucky: false });
+    if (m.luckyN > 0) list.push({ n: m.luckyN, lucky: true });
+    if (!list.length) return;
+    const B = canvasBox(), L = monsterLayout(i), tier = bagTier(m), T = BAG.tier[tier];
+    const size = Math.max(BAG.min, Math.min(T.max, L.sz * B.sx * BAG.size * T.k));
+    list.forEach((it, k) => {
+      const el = document.createElement('div');
+      el.className = 'coin-bag ' + tier + (it.lucky ? ' lucky' : '');
+      el.innerHTML = BAG_SVG(tier, it.lucky) + `<span class="coin-bag-n">+${it.n}</span>`;
+      el.style.width = el.style.height = size + 'px';
+      document.body.appendChild(el);
+      const x0 = L.cx * B.sx + (list.length > 1 ? (k ? 0.45 : -0.45) * size : 0), y0 = L.cy * B.sx;
+      const clampX = (x) => Math.max(size / 2 + 4, Math.min(B.w - size / 2 - 4, x));
+      let xg = clampX(x0 + (Math.random() - 0.5) * size * BAG.drift * 2);
+      for (let tries = 0; tries < 8; tries++) { // 和地上其他袋子錯開，不疊在一起
+        const hit = bags.find((o) => o.state !== 'flying' && Math.abs(o.xg - xg) < size * 0.9);
+        if (!hit) break;
+        const dir = xg >= hit.xg ? 1 : -1;
+        let nx = clampX(hit.xg + dir * size * 0.95);
+        if (Math.abs(nx - hit.xg) < size * 0.9) nx = clampX(hit.xg - dir * size * 0.95); // 貼邊推不過去：換另一邊
+        xg = nx;
+      }
+      const b = { id: bagLog.length + 1, n: it.n, lucky: it.lucky, size, el, token, state: 'drop', t: 0, x: x0, y: y0, x0, y0, xg,
+        rot0: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 14), credited: false };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (b.state === 'ready' && !paused && !dialogOpen && !over) { lootIdle = 0; collectBag(b, 0, 'tap'); } // 點一下：重新計算 5 秒
+      });
+      bags.push(b);
+      bagLog.push({ id: b.id, n: b.n, lucky: b.lucky, tier, mon: i, spawnAt: Math.round(performance.now()) });
+    });
+    if (m.luckyN > 0) { addFloat('幸運金幣袋！', 0.4, COLS / 2 - 0.5, true, 1.6); sfx('unlock'); }
+    sfx('coin');
+    kickBags();
+  }
+  // 開始收集：立刻標記成 flying（之後不能再觸發），延遲 delay 秒後起飛；抵達金幣欄才入帳
+  function collectBag(b, delay, how) {
+    if (b.state === 'flying' || b.credited) return;
+    b.state = 'flying'; b.fd = delay; b.ft = 0; b.flyFrom = null;
+    b.el.classList.remove('ready');
+    const lg = bagLog.find((x) => x.id === b.id);
+    if (lg) { lg.how = how; lg.collectAt = Math.round(performance.now()); }
+    if (!(delay > 0)) pickBag(b); // 第一百一十節：點擊（或不用排隊的自動收集）→ 狀態已切成收集中，立刻播撿拾音效
+    kickBags();
+  }
+  // 第一百一十節：撿拾音效。金幣袋真正開始飛向金幣欄的那一刻播一次（picked 擋重複）；抵達金幣欄時不再播
+  //   手動點擊：collectBag 當下；自動收集（一袋袋錯開）：輪到這一袋起飛時。
+  function pickBag(b) {
+    if (b.picked) return;
+    b.picked = true;
+    sfx('coin');
+    const lg = bagLog.find((x) => x.id === b.id);
+    if (lg) lg.sfxAt = Math.round(performance.now());
+  }
+  // 自動收集所有還沒收的袋子（下一個攻擊環節開始、過關前），一袋袋錯開；回傳全部抵達大約要幾秒
+  function collectAllBags(how) {
+    let k = 0, last = 0;
+    for (const b of bags) {
+      if (b.state === 'flying' || b.credited) { last = Math.max(last, (b.fd || 0) + BAG.fly - (b.ft || 0)); continue; }
+      const wait = b.state === 'drop' ? Math.max(0, BAG.drop + BAG.bounceT[0] + BAG.bounceT[1] - b.t) : 0; // 還在掉：先落地
+      const d = Math.max(wait, BAG.gap * k++);
+      collectBag(b, d, how);
+      last = Math.max(last, d + BAG.fly);
+    }
+    return last;
+  }
+  function creditBag(b) {
+    if (b.credited) return;
+    b.credited = true;
+    coins += b.n; levelBag += b.n;
+    if (b.lucky) levelLucky = true;
+    saveGame();
+    updateHud();
+    const lg = bagLog.find((x) => x.id === b.id);
+    if (lg) { lg.creditAt = Math.round(performance.now()); lg.coinsAfter = coins; }
+    if (debug) logLine(`💰 金幣袋 +${b.n}${b.lucky ? '（幸運）' : ''}，目前 ${coins}`);
+  }
+  // 失敗、重開、換關、回主選單：沒入帳的立即入帳，全部移除（不留到下一場，也不會重複入帳）
+  function flushBags() {
+    for (const b of bags) { creditBag(b); b.el.remove(); }
+    bags = [];
+    bagsOpen = false;
+  }
+  // 這一步結束、玩家可以再消除：地上的袋子開放點擊
+  function openBags() {
+    bagsOpen = true;
+    for (const b of bags) if (b.state === 'ground') { b.state = 'ready'; b.el.classList.add('ready'); }
+  }
+  // ---------- 戰利品收集階段（第一百零九節）----------
+  // 還有沒入帳的金幣袋，或已倒下、還沒爆炸掉出袋子的怪物
+  const bagWaiting = (m) => !alive(m) && !m.bagSpawned && (m.bagN > 0 || m.luckyN > 0);
+  const lootPending = () => bags.some((b) => !b.credited) || monsters.some(bagWaiting);
+  // 這一步的攻擊與怪物回合都結束後才進入：面板鎖定並維持變暗 → 袋子落地後閃爍、開放點擊
+  //   → 玩家點擊收集；BAG.autoSec 秒沒點（暫停、說明框開著時不計時）→ 剩下的全部自動收集 → 全部入帳後面板恢復亮度、解除鎖定。
+  //   沒有袋子：直接結束，不鎖定。保險：袋子遲遲沒出現或動畫停住（背景分頁）也不會卡住流程。
+  async function lootPhase(token, keepLocked = false) {
+    if (!lootPending()) return;
+    const log = { start: Math.round(performance.now()) };
+    lootLog.push(log);
+    lockBoard();
+    await waitUntil(token, () => !monsters.some(bagWaiting) && !bags.some((b) => b.state === 'drop'), deathTotal() + 2); // 等還沒爆炸的怪物掉出袋子、袋子落地
+    if (token !== battleToken) return;
+    openBags();
+    log.open = Math.round(performance.now());
+    lootIdle = 0;
+    let auto = false, last = performance.now();
+    while (token === battleToken && bags.some((b) => !b.credited)) {
+      await sleep(50);
+      const now = performance.now();
+      if (!paused && !dialogOpen) lootIdle += (now - last) / 1000;
+      last = now;
+      if (!auto && lootIdle >= BAG.autoSec) { auto = true; log.auto = Math.round(now); collectAllBags('auto'); }
+      if (lootIdle >= BAG.autoSec + 4) { for (const b of [...bags]) { creditBag(b); b.el.remove(); } bags = []; log.forced = true; } // 保險：動畫停住也照樣入帳、結束
+    }
+    if (token !== battleToken) return;
+    bagsOpen = false;
+    log.end = Math.round(performance.now());
+    if (keepLocked) return; // 過關：直接進結算，不恢復棋盤
+    boardDimTarget = 0;
+    await sleep(animDur('fadeOut') * 1000);
+    if (token !== battleToken) return;
+    unlockBoard();
+    log.unlock = Math.round(performance.now());
+  }
+  function bagTick(ts) {
+    bagRaf = 0;
+    const now = performance.now(), dt = bagLast ? Math.min(0.25, (now - bagLast) / 1000) : 0; // 依實際經過時間（掉幀時不變慢）
+    bagLast = now;
+    if (!bags.length) { bagLast = 0; return; }
+    const B = canvasBox(), coinsEl = $('coins'), cr = coinsEl.getBoundingClientRect();
+    const tx = cr.left + scrollX + cr.width * 0.25, ty = cr.top + scrollY + cr.height / 2;
+    for (let i = bags.length - 1; i >= 0; i--) {
+      const b = bags[i], s = b.size, yg = B.h * BAG.ground - s / 2;
+      if (!paused) b.t += dt;
+      let px, py, sc = 1, rot = 0, op = 1;
+      if (b.state === 'flying' && b.fd <= 0) {
+        if (!b.flyFrom) { b.flyFrom = [B.l + b.x, B.t + b.y]; pickBag(b); } // 從目前位置（頁面座標）起飛；自動收集排隊的袋子在這時播撿拾音效
+        if (!paused) b.ft += dt;
+        const [fx, fy] = b.flyFrom;
+        const k = Math.min(1, b.ft / BAG.fly), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const cx = (fx + tx) / 2, cy = Math.min(fy, ty) - 60; // 往上拱的平順弧線
+        const u = 1 - e;
+        px = u * u * fx + 2 * u * e * cx + e * e * tx;
+        py = u * u * fy + 2 * u * e * cy + e * e * ty;
+        sc = 1 - (1 - BAG.flyScale) * e; rot = Math.sin(k * Math.PI) * 20; op = k > 0.9 ? 1 - (k - 0.9) / 0.1 : 1;
+        if (k >= 1) {
+          creditBag(b); // 抵達：只入帳＋金幣欄回饋，不重播撿拾音效（第一百一十節）
+          const box = coinsEl.closest('.stat');
+          if (box) { // 金幣欄彈一下（沿用光點的 orb-pop-coin）＋數字放大
+            box.classList.remove('orb-pop', 'orb-pop-coin', 'bag-pop'); void box.offsetWidth;
+            box.classList.add('orb-pop', 'orb-pop-coin', 'bag-pop');
+            clearTimeout(box._bagT); box._bagT = setTimeout(() => box.classList.remove('orb-pop', 'orb-pop-coin', 'bag-pop'), 500);
+          }
+          b.el.remove(); bags.splice(i, 1);
+          continue;
+        }
+      } else {
+        if (b.state === 'flying' && !paused) b.fd -= dt; // 排隊等起飛：先照常掉落／停在地上
+        // 掉落：只往下（不往上噴），重力式加速、輕微旋轉 → 落地兩次小彈跳 → 停在沙地
+        const td = BAG.drop, [b1, b2] = BAG.bounceT;
+        if (b.t < td) {
+          const k = b.t / td;
+          b.x = b.x0 + (b.xg - b.x0) * k; b.y = b.y0 + (yg - b.y0) * k * k;
+          rot = b.rot0 * Math.sin(k * Math.PI * 1.5) * (1 - k * 0.6);
+        } else if (b.t < td + b1 + b2) {
+          const t2 = b.t - td, first = t2 < b1, d = first ? t2 / b1 : (t2 - b1) / b2;
+          b.x = b.xg; b.y = yg - s * BAG.bounce[first ? 0 : 1] * 4 * d * (1 - d);
+          if (first && d < 0.25) sc = 1 - 0.12 * (1 - d / 0.25); // 落地瞬間壓扁一點
+        } else {
+          b.x = b.xg; b.y = yg;
+          if (b.state === 'drop') { b.state = bagsOpen ? 'ready' : 'ground'; b.el.classList.add('landed'); if (bagsOpen) b.el.classList.add('ready'); }
+        }
+        if (b.t < 0.16) sc = 0.5 + 0.6 * (b.t / 0.16); else if (b.t < 0.26) sc = 1.1 - (b.t - 0.16); // 出現時彈出一下
+        px = B.l + b.x; py = B.t + b.y;
+      }
+      b.el.style.transform = `translate(${(px - s / 2).toFixed(1)}px, ${(py - s / 2).toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
+      b.el.style.opacity = op;
+    }
+    if (bags.length) kickBags(); else bagLast = 0;
   }
 
   // ======================= 光點：抵達目標時才套用效果 =======================
@@ -1722,7 +1966,8 @@
     dying.forEach((m) => beginDeath(m, token));
   }
   function beginDeath(m, token) {
-    const dieSfx = (m) => () => { if (token === battleToken) sfx('monsterDie', { type: m.type }); }; // 所有敵人統一用同一個爆炸聲
+    const dieSfx = (m) => () => { if (token === battleToken) { sfx('monsterDie', { type: m.type }); spawnBags(m, monsters.indexOf(m), token); } }; // 所有敵人統一用同一個爆炸聲；第一百零八節：爆炸那一刻掉出金幣袋
+    setTimeout(() => spawnBags(m, monsters.indexOf(m), token), (CONFIG.monsterDeathShake + 0.6) * 1000); // 保險：特效層沒播到爆炸（背景分頁等）也照樣掉出（只會生成一次）
     {
       m.deadT = 0;
       m.deathSeed = Math.random(); // 往下漂的方向、飄移、搖擺、旋轉每次隨機
@@ -1920,12 +2165,13 @@
       updateHud();
     }
     // 4. 面板恢復亮度，亮度恢復後才解除鎖定（玩家死亡時直接解除，交給失敗畫面）
-    if (playerHp > 0 && stunTurns === 0) { // 硬控中：面板維持變暗，不淡出
+    const loot = playerHp > 0 && stunTurns === 0 && lootPending(); // 第一百零九節：接著要收集金幣袋 → 面板維持變暗、不解鎖，交給 lootPhase
+    if (playerHp > 0 && stunTurns === 0 && !loot) { // 硬控中：面板維持變暗，不淡出
       boardDimTarget = 0;
       await sleep(animDur('fadeOut') * 1000);
       if (token !== battleToken) return;
     }
-    unlockBoard(playerHp <= 0);
+    if (!loot) unlockBoard(playerHp <= 0);
   }
 
   function lockBoard() {
@@ -2189,6 +2435,62 @@
     return amount;
   }
   let healPopNo = 0;
+  // 第一百節：成功閃避或完全格擋（實際傷害 0）的獎勵——（第一百零六節起改成：玩家實際扣血時才觸發，觸發點在 monsterHit 的命中分支）
+  //   棋盤上隨機一個「一般方塊」變成 4 連道具（橫向或直向隨機）。
+  // 只在 monsterHit 的成功分支呼叫，每一擊最多一次；保留原本顏色（＝生物種類）；道具方塊、海豚、正在消除的格子不選。
+  // 沒有可選的一般方塊就跳過。轉換方式和 4 連產生道具相同（kind、activated、彈出動畫、音效、新手教學）。
+  function guardReward() {
+    const cands = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const p = board && board[r] && board[r][c];
+      if (p && p.kind === 'normal' && !p.dying) cands.push([r, c]);
+    }
+    if (!cands.length) return null;
+    const [r, c] = cands[Math.floor(Math.random() * cands.length)]; // 用 Math.random，不動到閃避判定的亂數序列
+    const p = board[r][c];
+    p.kind = Math.random() < 0.5 ? 'lineH' : 'lineV';
+    p.activated = false;
+    p.rewardT = 0; // 轉變提示（第一百零一節）：每顆道具各自計時，結束時清掉
+    sfx('specialCreate', { kind: p.kind });
+    noteTutorial('i_lineH');
+    if (debug) logLine(`  🎁 獎勵：(${r},${c}) 變成${ITEM_NAME[p.kind]}道具`);
+    return { r, c, kind: p.kind, color: p.color };
+  }
+  // 第一百零四節：延遲生成。每一次觸發（第一百零六節起是「每一段實際扣血」）各自開一個等待中的獎勵，從那一擊開始各自計時，互不重置、互不合併。
+  //   時間到才挑方塊（當下重新看棋盤，不預先鎖定格子）；guardReward() 只挑一般方塊，所以兩次不會選到同一格。
+  //   執行前確認：還是同一場戰鬥（battleToken）、還沒結束（over）、沒有對話框、棋盤靜止（沒有消除／掉落／交換中）；
+  //   棋盤還在動就每 0.1 秒再看一次；兩次轉換至少相隔 gap 秒，讓每顆新道具的提示都看得清楚（只延後，不取消）。
+  //   重開、換關、回主選單（battleToken 改變）或過關／戰敗（over）→ 取消。等待用可暫停的 sleep，暫停中不計時。
+  const GUARD_REWARD = { delay: 0.8, gap: 0.25, retry: 0.1 }; // 秒【暫定】
+  let lastGuardRewardAt = -1e9;
+  const guardRewardLog = []; // 測試用紀錄：每一個獎勵的等待與結果
+  function boardSettled() {
+    if (!board || matchShow) return false;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const p = board[r][c];
+      if (!p || p.dying || p.tween || p.swapping || p.x !== c || p.y !== r) return false;
+    }
+    return true;
+  }
+  async function queueGuardReward(rec) {
+    const token = battleToken;
+    const entry = { monster: rec.monster, hitNo: rec.hitNo, kind: rec.missed ? 'evade' : 'block', hitAt: performance.now(), state: 'waiting' };
+    guardRewardLog.push(entry);
+    await sleep(GUARD_REWARD.delay * 1000);
+    for (;;) {
+      if (token !== battleToken || over || playerHp <= 0) { entry.state = 'cancelled'; return; } // 第一百零六節：玩家已倒下（即將失敗結算）也取消
+      if (dialogOpen || !boardSettled()) { entry.deferred = (entry.deferred || 0) + 1; await sleep(GUARD_REWARD.retry * 1000); continue; }
+      const wait = lastGuardRewardAt + GUARD_REWARD.gap * 1000 - performance.now();
+      if (wait > 0) { await sleep(wait); continue; }
+      break;
+    }
+    lastGuardRewardAt = performance.now();
+    const r = guardReward();
+    rec.reward = r;
+    entry.at = performance.now();
+    entry.state = r ? 'done' : 'skipped';
+    entry.result = r;
+  }
   function monsterHit(m, i, atk, sk, hitNo = 0, hitCount = 1) {
     const pierce = pierceOf(m);
     const def = pierce ? 0 : playerDef, eva = playerEva;
@@ -2197,7 +2499,7 @@
     if (rec.missed) {
       rec.healed = guardHeal();
       playerHitText(rec.healed ? `閃避！+${rec.healed}` : '閃避！', 'evade'); // 面板中央大字（滿血沒回到血就不顯示 +N）
-      sfx('evade');
+      sfx('evade'); // 第一百零六節起：閃避不再生成 4 連道具
     } else {
       // 傷害 = 攻擊 − 防禦；≤ 0 視為格擋，不扣血（使用者指定，原本最少扣 1）
       rec.damage = Math.max(0, atk - def);
@@ -2208,13 +2510,14 @@
       if (rec.blocked) {
         rec.healed = guardHeal();
         playerHitText(rec.healed ? `格擋！+${rec.healed}` : '格擋！', 'block');
-        sfx('orbHit', { kind: 'defense', amount: 0 }); // 防禦音效，不播受傷音效、不閃紅
+        sfx('orbHit', { kind: 'defense', amount: 0 }); // 防禦音效，不播受傷音效、不閃紅（第一百零六節起：格擋不再生成 4 連道具）
       } else {
         playerHitText(`-${rec.shown}`, 'hit');
         sfx('playerHit', { damage: rec.damage });
         document.body.classList.add('player-hit');
         clearTimeout(hitTimer);
         hitTimer = setTimeout(() => document.body.classList.remove('player-hit'), 400);
+        if (rec.shown > 0) queueGuardReward(rec); // 第一百零六節：這一段攻擊實際扣到血（≥1）→ 延遲 0.8 秒生成 4 連道具（每一段各算一次）
       }
     }
     rec.hpAfter = playerHp;
@@ -2284,7 +2587,8 @@
     starPreviewWin(stars);
     const first = clearsOf(lv.id) === 0;
     const reward = clearReward(lv); // 首次通關固定；重玩依該關通關次數遞減（不看時間與星數）
-    const lucky = !!(coinPlan && coinPlan.lucky && coinPlan.bagDone);
+    flushBags(); // 保險：正常流程在這之前已收完
+    const lucky = levelLucky; // 幸運金幣袋已收進金幣欄（第一百零八節）
     coins += reward + levelCoins; // 怪物掉落的金幣通關才入帳
     save.clears[lv.id] = clearsOf(lv.id) + 1;
     // 最佳紀錄：星數取最高、時間取最短（星數不重複累加）
@@ -2312,13 +2616,14 @@
     if (prev && newStars) note('最佳星數更新！');
     if (prev && newTime) note('最佳時間更新！');
     if (next.msg && !lv.final) note(next.msg); // 下一章還沒解鎖的提示；全破時改顯示全劇終說明
-    const total = reward + levelCoins + levelGold; // 金海豚已在撞擊時入帳，這裡只是合計顯示（製作人指定算進合計）
+    const total = reward + levelCoins + levelBag + levelGold; // 第一百零八節：金幣袋已入帳，只是合計顯示； 金海豚已在撞擊時入帳，這裡只是合計顯示（製作人指定算進合計）
     const row = (label, value, extra = '') => `<div class="rp-row"><span class="rp-label">${label}${extra}</span><span class="rp-val">+${value} 金幣</span></div>`;
     showOverlay(lv.final ? '全劇終' : lastInChapter ? `${lv.chapter}完成！` : '過關！', '★'.repeat(stars) + '☆'.repeat(3 - stars),
       `<div class="rp-time">通關時間 <b>${fmtTime(elapsed)}</b><small>三星 ${fmtTime(t3)} 內 · 二星 ${fmtTime(t2)} 內</small></div>` +
       `<div class="rp-rows">` +
         row(first ? '首次通關獎勵' : '通關獎勵', reward) +
-        row('怪物掉落', levelCoins, lucky ? '<span class="rp-tag">含幸運金幣袋</span>' : '') +
+        row('怪物掉落', levelCoins) +
+        (levelBag > 0 ? row('擊倒金幣袋', levelBag, `<span class="rp-tag">${lucky ? '含幸運金幣袋・' : ''}已入帳</span>`) : '') +
         (levelGold > 0 ? row('金海豚召喚', levelGold, '<span class="rp-tag">已入帳</span>') : '') +
       `</div>` +
       `<div class="rp-total">本次共獲得 <b>${total}</b> 金幣</div>` +
@@ -2330,10 +2635,11 @@
     sfx('win', { stars: 0 }); // 過關開場音；每顆星的音效由頒獎動畫逐顆播放
     playStarAward(stars);
     if (unlockedNow.length) sfx('unlock');
-    lastResult = { result: 'win', stars, time: elapsed, reward, first, clears: clearsOf(lv.id), levelCoins, lucky, golden: levelGold, total, next: next.index >= 0 ? LEVELS[next.index].id : null, unlocked: unlockedNow, ending: !!lv.final };
+    lastResult = { result: 'win', stars, time: elapsed, reward, first, clears: clearsOf(lv.id), levelCoins, bagCoins: levelBag, lucky, golden: levelGold, total, next: next.index >= 0 ? LEVELS[next.index].id : null, unlocked: unlockedNow, ending: !!lv.final };
   }
 
   function lose() {
+    flushBags(); // 第一百零八節：地上的金幣袋直接入帳（失敗也保留）
     elapsed = (performance.now() - levelStart) / 1000;
     const left = monsters.reduce((s, m) => s + m.hp, 0), total = monsters.reduce((s, m) => s + m.maxHp, 0);
     saveGame();
@@ -2820,6 +3126,7 @@
   function showMenu() {
     peekEnd(); // 長按查看名稱中切換畫面：立即清除
     if (pauseMode) closePausePanel(); setPaused(false); // 暫停面板一律關掉（第六十三節）
+    flushBags(); // 第一百零八節
     battleToken++;
     rescueState = null;
     pendingOrbs = [];
@@ -3551,6 +3858,10 @@
           p.bounceT += dt;
           if (p.bounceT >= LAND_BOUNCE_TIME) p.bounceT = null;
         }
+        if (p.rewardT != null) { // 獎勵道具轉變提示計時（第一百零一節），時間到清除標記
+          p.rewardT += dt;
+          if (p.rewardT >= REWARD_FX_TIME || p.dying) p.rewardT = null;
+        }
         if (p.dying) {
           p.dieT += dt;
           p.scale = Math.max(0, 1 - Math.max(0, p.dieT - (clearDelay - CLEAR_SHRINK)) / CLEAR_SHRINK);
@@ -3560,6 +3871,42 @@
       }
   }
 
+  // 第一百零一節：格擋／閃避獎勵道具的轉變提示（只畫在畫面上，不改方塊資料，也不擋操作）
+  // 彈跳：前 REWARD_BOUNCE_TIME 秒放大到 1 + REWARD_BOUNCE 再回到 1
+  function rewardBounce(p) {
+    if (p.rewardT == null || p.rewardT >= REWARD_BOUNCE_TIME) return 1;
+    return 1 + REWARD_BOUNCE * Math.sin(Math.PI * p.rewardT / REWARD_BOUNCE_TIME);
+  }
+  // 發光外框：快速亮起、再慢慢淡出。畫在面板變暗層之上，怪物回合變暗時也看得清楚；
+  // 同時把這顆道具以同樣的淡出比例疊畫一次（不受變暗），淡完就和其他方塊一樣。
+  function drawRewardFx() {
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        const p = board[r][c];
+        if (!p || p.rewardT == null || p.dying) continue;
+        const u = Math.min(1, p.rewardT / REWARD_FX_TIME);
+        const a = u < 0.15 ? u / 0.15 : Math.pow(1 - (u - 0.15) / 0.85, 1.6);
+        const x = ox + p.x * cell, y = oy + p.y * cell, k = rewardBounce(p);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, cell * COLS, cell * ROWS);
+        ctx.clip();
+        if (boardDim > 0) {
+          ctx.globalAlpha = a * boardDim;
+          Art.drawPiece(ctx, p.color, p.kind, x, y, cell, { scale: p.scale * k, selected: false, hint: false, time });
+        }
+        const inset = cell * (0.5 - 0.47 * k);
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = '#fff1a8';
+        ctx.lineWidth = Math.max(2, cell * 0.06);
+        ctx.shadowColor = 'rgba(255,215,90,0.95)';
+        ctx.shadowBlur = cell * 0.3;
+        ctx.beginPath();
+        ctx.roundRect(x + inset, y + inset, cell - inset * 2, cell - inset * 2, cell * 0.18);
+        ctx.stroke();
+        ctx.restore();
+      }
+  }
   // 怪物攻擊預警：面板蓋一層暗色與紅色警戒邊框（只畫在畫面上，不改方塊資料）
   function drawBoardDim() {
     const w = cell * COLS, h = cell * ROWS, k = boardDim;
@@ -3615,7 +3962,7 @@
         const hop = p.bounceT != null ? Math.sin(Math.PI * p.bounceT / LAND_BOUNCE_TIME) * p.bounceAmp : 0;
         const showK = matchShow && matchShow.keys.has(r * COLS + c) ? 1 + 0.07 * Math.sin(matchShow.t * 18) : 1; // 組合辨識：輕微脈動
         Art.drawPiece(ctx, p.color, p.kind, ox + p.x * cell, oy + (p.y - hop) * cell, cell,
-          { scale: p.scale * showK, selected: isSel, hint: isHint, time });
+          { scale: p.scale * showK * rewardBounce(p), selected: isSel, hint: isHint, time });
         if (p.pathMark) { // 兄弟衝刺經過、即將清除：白光閃爍（第四十七節）
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
@@ -3633,6 +3980,7 @@
     if (debugGroups.length) drawDebug();
     Art.updateAndDrawEffects(ctx, lastDt, cell);
     if (boardDim > 0) drawBoardDim();
+    drawRewardFx();
     drawCombo();
 
     for (let i = floats.length - 1; i >= 0; i--) {
@@ -3915,6 +4263,8 @@
   // ---------- 介面 ----------
   // 效能（第五十八節）：數值沒變就不寫回畫面，避免每次更新都讓瀏覽器重新排版
   const setText = (id, v) => { const e = $(id), s = String(v); if (e.textContent !== s) e.textContent = s; };
+  const PLAYER_HP_ANIM = { down: 0.9, up: 0.35, ease: 'cubic-bezier(0.3, 0.6, 0.4, 1)' }; // 第一百零六節【暫定】：扣血 0.35 → 0.9 秒（CSS transition，動畫中再受傷會從目前寬度平順接續）
+  let lastPlayerPct = null;
   const setWidth = (id, pct) => { const e = $(id), s = pct.toFixed(2) + '%'; if (e.style.width !== s) e.style.width = s; };
   function updateHud() {
     const lv = LEVELS[levelIndex];
@@ -3923,7 +4273,16 @@
     setText('coins', levelCoins > 0 && !over ? `${coins} +${levelCoins}` : coins); // +N：本場掉落、通關才入帳
     setWidth('monsterHpBar', tot ? (cur / tot) * 100 : 0);
     setText('monsterHpText', `${cur} / ${tot}`);
-    setWidth('playerHpBar', (playerHp / CONFIG.player.hp) * 100);
+    { // 第一百零六節：玩家血條「扣血」時放慢（只改顯示；實際血量與文字照樣立即更新），回血／換關照舊 0.35 秒
+      const e = $('playerHpBar'), pct = (playerHp / CONFIG.player.hp) * 100;
+      if (lastPlayerPct != null && pct !== lastPlayerPct) {
+        const down = pct < lastPlayerPct;
+        e.style.transitionDuration = down ? PLAYER_HP_ANIM.down + 's' : PLAYER_HP_ANIM.up + 's';
+        e.style.transitionTimingFunction = down ? PLAYER_HP_ANIM.ease : 'ease';
+      }
+      lastPlayerPct = pct;
+      setWidth('playerHpBar', pct);
+    }
     setText('playerHpText', `${playerHp} / ${CONFIG.player.hp}`);
     setText('defText', playerDef);
     setText('evaText', Math.round(playerEva * 100) + '%');
@@ -3933,6 +4292,7 @@
     over = true;
     awardToken++; // 中止上一次還沒播完的頒獎動畫
     $('overlay').querySelector('.panel').classList.remove('awarding');
+    qqClear(); // 第一百零二節：上一場的海豚 QQ 不留到新的結算
     $('overlayTitle').textContent = title;
     $('overlayStars').textContent = stars;
     $('overlayText').innerHTML = text;
@@ -3981,7 +4341,296 @@
     setTimeout(() => {
       if (token !== awardToken) return;
       panel.classList.remove('awarding'); // 顯示獎勵資訊與按鈕
+      qqEnter(stars, token); // 第一百零二節：星星全部落定後，海豚 QQ 才進場
     }, (STAR_AWARD.startDelay + (stars - 1) * step + STAR_AWARD.drop + STAR_AWARD.afterLast) * 1000);
+  }
+
+  // ---------- 第一百零二節：結算畫面的海豚 QQ 進場與待機【暫定】 ----------
+  // 只在 playStarAward 播完（全部星星落定）時呼叫，失敗結算不會走到這裡。
+  // 第一百零三節：整體放慢；三星改成「探頭 → 游到起跳點 → 蓄力 → 躍起並在空中翻轉 → 落回輕輕起伏」。
+  // 第一百零五節：改成環境角色。畫布鋪滿整個結算畫面（#overlay，pointer-events: none），進場後在「活動舞台」
+  //   （面板四周各外擴一段、不超出畫面）裡自由巡游：選一個安全的目標點 → 慢慢游過去 → 停一下、轉身 → 再選下一個。
+  //   安全 = 海豚整個身體範圍不碰標題、星星、結算文字（時間、金幣、說明）與按鈕（各外擴 8px），而且整段路線都安全。
+  //   awardToken 改變（重玩、換關、回選單、新的結算）或結算畫面關掉就停止並移除。
+  // 第一百零六節：活動舞台縮回「結算面板之內」（面板邊框內縮 6px）。畫布改放進面板裡、疊在面板底色之上、
+  //   所有文字與按鈕之下（面板本身 overflow 會把畫布裁成面板的圓角形狀），海豚整個身體不會出面板。
+  //   禁區改量到每一行文字與有底色的區塊本身，平常只在空白處游；面板裡的空白被文字隔成幾塊，
+  //   所以每游 2～4 段會「從文字後面穿過去」換到另一塊空白（穿過時變淡，文字永遠在海豚上面，不會被蓋住）。
+  const QQ_FX = {
+    cheer: { peek: 0.8, glide: 0.8, crouch: 0.4, leap: 2.4, settle: 0.6, turns: 1 }, // 三星（合計 5 秒）；turns：空中翻轉圈數
+    calm: { peek: 1.0, hold: 0.5, glide: 1.6 },  // 一、二星：探頭 1 秒 → 停一下 0.5 秒 → 悠閒游入 1.6 秒（合計 3.1 秒）
+    roam: { inset: 6, speedK: 0.6, hover: [0.8, 1.8], turn: 1.6, hop: [40, 260], pad: 6, bubble: [3.5, 6], cross: [2, 4], crossHop: [100, 420], behindAlpha: 0.45 },
+    // cross：每游幾段穿過一次文字後面；crossHop：穿越那一段的距離；behindAlpha：在文字後面時的透明度倍率
+    // inset：舞台 = 結算面板內縮 6px（第一百零六節，原本面板外擴 140／150px）；speedK：巡游速度 = 身長 × 0.6／秒；hover：每段之間停留秒數；
+    // turn：轉身速度（每秒）；hop：每段距離範圍；pad：重要資訊外擴的安全距離；bubble：泡泡間隔秒數
+    color: 'rgba(205, 238, 255, 0.5)',         // 剪影色：淡水藍、半透明，融入畫面不搶星星
+  };
+  function qqClear() {
+    const old = document.querySelector('#overlay .rp-qq');
+    if (old) old.remove();
+  }
+  // 量出結算畫面的安全範圍（座標都是相對於 #overlay 左上角）。
+  // 用排版位置（offsetLeft／offsetTop，不含 transform）量，星星落地彈跳、面板彈入的動畫不會讓位置量歪。
+  function qqLayout(ov, panel) {
+    const or = ov.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    const px = pr.left - or.left + panel.clientLeft, py = pr.top - or.top + panel.clientTop - panel.scrollTop;
+    const box = (el) => {
+      let l = 0, t = 0, e = el;
+      while (e && e !== panel) { l += e.offsetLeft; t += e.offsetTop; e = e.offsetParent; }
+      if (e !== panel) { const r = el.getBoundingClientRect(); return { l: r.left - or.left, r: r.right - or.left, t: r.top - or.top, b: r.bottom - or.top }; }
+      return { l: px + l, r: px + l + el.offsetWidth, t: py + t, b: py + t + el.offsetHeight };
+    };
+    const tEl = $('overlayTitle'), tb = box(tEl);
+    const range = document.createRange();
+    range.selectNodeContents(tEl);
+    const tw = range.getBoundingClientRect().width; // 標題文字本身的寬度（h2 本身是整行寬）
+    const title = { l: (tb.l + tb.r) / 2 - tw / 2, r: (tb.l + tb.r) / 2 + tw / 2, t: tb.t, b: tb.b };
+    const stars = [...$('overlayStars').children].map(box);
+    if (!stars.length) return null;
+    // 結算文字：每一行文字各自一塊（Range 的每一行方框）＋有底色或框線的區塊（獎勵列）整塊
+    const rel = (r) => ({ l: r.left - or.left, r: r.right - or.left, t: r.top - or.top, b: r.bottom - or.top });
+    const texts = [];
+    const walk = (el) => {
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3) {
+          if (!n.textContent.trim()) continue;
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) if (r.width && r.height) texts.push(rel(r));
+        } else if (n.nodeType === 1 && n.offsetParent !== null) {
+          const cs = getComputedStyle(n);
+          const filled = cs.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)|transparent/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0;
+          if (filled) texts.push(rel(n.getBoundingClientRect())); else walk(n);
+        }
+      }
+    };
+    walk($('overlayText'));
+    const blocks = [title, ...stars, ...texts, ...[...panel.querySelectorAll('.overlay-buttons .btn')].filter((b) => b.offsetParent).map((b) => rel(b.getBoundingClientRect()))];
+    const pad = QQ_FX.roam.pad, ins = QQ_FX.roam.inset;
+    const W = panel.clientWidth, H = panel.clientHeight; // 畫布 = 面板可視範圍（內框）
+    const P = { l: pr.left - or.left, r: pr.right - or.left, t: pr.top - or.top, b: pr.bottom - or.top };
+    const radius = parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0;
+    return {
+      W, H, panel: P, radius, ox: P.l + panel.clientLeft, oy: P.t + panel.clientTop, scroll: panel.scrollTop,
+      blocks: blocks.map((b) => ({ l: b.l - pad, r: b.r + pad, t: b.t - pad, b: b.b + pad })),
+      stage: { l: P.l + ins, r: P.r - ins, t: P.t + ins, b: P.b - ins },
+      row: { l: Math.min(title.l, ...stars.map((s) => s.l)), r: Math.max(title.r, ...stars.map((s) => s.r)), cy: (Math.min(...stars.map((s) => s.t)) + Math.max(...stars.map((s) => s.b))) / 2 },
+    };
+  }
+  function qqEnter(stars, token) {
+    qqClear();
+    if (!stars || !has('drawQQSilhouette')) return;
+    const ov = $('overlay'), panel = ov.querySelector('.panel');
+    let M = qqLayout(ov, panel);
+    if (!M) return;
+    const cv = document.createElement('canvas');
+    cv.className = 'rp-qq';
+    cv.setAttribute('aria-hidden', 'true');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const fit = () => { cv.width = Math.round(M.W * dpr); cv.height = Math.round(M.H * dpr); cv.style.width = M.W + 'px'; cv.style.height = M.H + 'px'; };
+    fit();
+    panel.insertBefore(cv, panel.firstChild); // 第一百零六節：放進面板，在文字與按鈕下面
+    const g = cv.getContext('2d');
+    const L = Math.round(Math.max(34, Math.min(48, (M.panel.r - M.panel.l) * 0.11))); // 身長（第一百零六節：依面板寬）：電腦 47px、手機約 38px
+    // 安全判斷：中心 (x, y)、半寬 hw、半高 hh 的方框在舞台內、不碰任何重要資訊
+    const free = (x, y, hw, hh) => {
+      const S = M.stage;
+      if (x - hw < S.l || x + hw > S.r || y - hh < S.t || y + hh > S.b) return false;
+      const rc = M.radius; // 圓角：身體方框的四個角都要在圓角裡面
+      if (rc > 0) for (const [cx, cy] of [[x - hw, y - hh], [x + hw, y - hh], [x - hw, y + hh], [x + hw, y + hh]]) {
+        const ox = Math.max(M.panel.l + rc - cx, 0, cx - (M.panel.r - rc)), oy = Math.max(M.panel.t + rc - cy, 0, cy - (M.panel.b - rc));
+        if (ox > 0 && oy > 0 && Math.hypot(ox, oy) > rc - QQ_FX.roam.inset) return false;
+      }
+      for (const b of M.blocks) if (x + hw > b.l && x - hw < b.r && y + hh > b.t && y - hh < b.b) return false;
+      return true;
+    };
+    const HW = L * 0.5, HH = L * 0.3;                    // 巡游時的身體範圍（含上下起伏與微微傾斜）
+    const pathFree = (x0, y0, x1, y1, hw = HW, hh = HH) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
+      for (let k = 0; k <= n; k++) if (!free(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, hw, hh)) return false;
+      return true;
+    };
+    // 進場那一側：標題＋星星列兩旁，舞台裡比較寬的一邊；落點 = 那一側空白的中間（不安全就找最近的安全點）
+    const rs = M.stage.r - M.row.r, ls = M.row.l - M.stage.l;
+    const s = rs >= ls ? 1 : -1;
+    const edge = s > 0 ? M.stage.r : M.stage.l;
+    let ax = s > 0 ? (M.row.r + M.stage.r) / 2 : (M.stage.l + M.row.l) / 2, ay = M.row.cy;
+    if (!free(ax, ay, HW, HH)) {
+      let best = null;
+      for (let rad = 6; rad < 400 && !best; rad += 6) for (let a = 0; a < 24 && !best; a++) {
+        const x = ax + Math.cos(a / 24 * Math.PI * 2) * rad, y = ay + Math.sin(a / 24 * Math.PI * 2) * rad;
+        if (free(x, y, HW, HH)) best = [x, y];
+      }
+      if (!best) { cv.remove(); return; } // 畫面上找不到安全位置就不出場（不擠壓結算資訊）
+      [ax, ay] = best;
+    }
+    const cheer = stars >= 3;
+    const C = QQ_FX.cheer, K = QQ_FX.calm, R = QQ_FX.roam;
+    const cheerDur = C.peek + C.glide + C.crouch + C.leap + C.settle, calmDur = K.peek + K.hold + K.glide;
+    const enterDur = reduceMotion.matches ? 0 : cheer ? cheerDur : calmDur;
+    const clamp01 = (u) => Math.max(0, Math.min(1, u));
+    const ease = (u) => u * u * (3 - 2 * u), easeOut = (u) => 1 - (1 - u) * (1 - u);
+    let xHide = edge + s * L * 0.6, xPeek = edge - s * L * 0.05; // 從舞台邊緣慢慢探出（同時淡入）
+    // 三星起跳點（往進場那一側退一點，整段路線安全才用）與躍起高度（翻轉時整隻身體都在安全範圍內）
+    let xa = ax + s * L * 0.4;
+    if (!pathFree(ax, ay, xa, ay)) xa = ax;
+    let H = 0;
+    for (let h = Math.min(L * 1.6, ay - M.stage.t - L * 0.5); h >= 8; h -= 4) {
+      let ok = true;
+      for (let k = 0; k <= 20 && ok; k++) { const u = k / 20; ok = free(xa + (ax - xa) * ease(u), ay - h * Math.sin(Math.PI * u), L * 0.5, L * 0.5); }
+      if (ok) { H = h; break; }
+    }
+    const speed = L * R.speedK;                            // 巡游速度（px／秒）
+    const bubbles = [];
+    const puff = (x, y, n) => { for (let k = 0; k < n; k++) bubbles.push({ x: x + (Math.random() - 0.5) * L * 0.4, y: y + (Math.random() - 0.5) * L * 0.2, r: 1.5 + Math.random() * 2.2, vy: 14 + Math.random() * 12, t: 0, life: 0.9 + Math.random() * 0.5 }); };
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    // 巡游狀態：hover（停留、轉身）→ swim（沿直線慢慢游到目標，先加速後減速）→ hover …
+    const roam = { mode: 'hover', x: ax, y: ay, face: -s, left: rnd(R.hover[0], R.hover[1]), target: null, from: null, dur: 0, u: 0, tries: 0, cross: false, untilCross: Math.round(rnd(R.cross[0], R.cross[1])), dim: 1 };
+    const pickCross = () => { // 穿越：目標點本身安全、但走直線會經過文字後面（換到另一塊空白）
+      let best = null, bestScore = -1;
+      for (let k = 0; k < 120; k++) {
+        const x = rnd(M.stage.l + HW, M.stage.r - HW), y = rnd(M.stage.t + HH, M.stage.b - HH);
+        const d = Math.hypot(x - roam.x, y - roam.y);
+        if (d < R.crossHop[0] || d > R.crossHop[1] || !free(x, y, HW, HH) || pathFree(roam.x, roam.y, x, y)) continue;
+        const score = d * (0.6 + Math.random()) * (Math.abs(y - roam.y) > d * 0.8 ? 0.6 : 1); // 較長、偏橫向，但也會上下換到別塊空白
+        if (score > bestScore) { bestScore = score; best = [x, y]; }
+      }
+      return best;
+    };
+    const pickTarget = () => {
+      let best = null, bestScore = -1;
+      for (let k = 0; k < 90; k++) {
+        const x = rnd(M.stage.l + HW, M.stage.r - HW), y = rnd(M.stage.t + HH, M.stage.b - HH);
+        const d = Math.hypot(x - roam.x, y - roam.y);
+        if (d < R.hop[0] || d > R.hop[1] || !free(x, y, HW, HH) || !pathFree(roam.x, roam.y, x, y)) continue;
+        const score = d * (0.6 + Math.random()) * (Math.abs(y - roam.y) > d * 0.8 ? 0.4 : 1); // 偏好較長、以橫向為主的路線（直上直下看起來不自然）
+        if (score > bestScore) { bestScore = score; best = [x, y]; }
+      }
+      return best;
+    };
+    let t0 = null, last = 0, nextPuff = rnd(R.bubble[0], R.bubble[1]), puffedLeap = false, puffedLand = false, relayout = 1;
+    let wagPh = 0, wagAmp = 0.25, bobT = 0;
+    const frame = (now) => {
+      if (token !== awardToken || !cv.isConnected || !ov.classList.contains('show')) { cv.remove(); return; }
+      if (t0 == null) t0 = now;
+      const t = (now - t0) / 1000, dt = Math.min(0.05, t - last); last = t;
+      relayout -= dt;
+      if (relayout <= 0) { // 每秒重新量一次（面板捲動、視窗大小改變）
+        relayout = 1;
+        const nm = qqLayout(ov, panel);
+        if (nm) {
+          const resized = nm.W !== M.W || nm.H !== M.H;
+          const dx = nm.ox - M.ox, dy = nm.oy - M.oy - (nm.scroll - M.scroll); // 面板移動（視窗大小改變、捲動）：海豚跟著面板一起移動
+          if (dx || dy) {
+            ax += dx; ay += dy; xa += dx; xHide += dx; xPeek += dx; roam.x += dx; roam.y += dy;
+            for (const q of [roam.from, roam.target]) if (q) { q[0] += dx; q[1] += dy; }
+            for (const b of bubbles) { b.x += dx; b.y += dy; }
+          }
+          M = nm; if (resized) fit();
+        }
+      }
+      let x, y, pitch = 0, face = -s, wagSpeed = 4.5, amp = 0.26, phase = 'roam', alpha = 1;
+      if (t < enterDur && cheer) {
+        phase = 'cheer';
+        const t1 = C.peek, t2 = t1 + C.glide, t3 = t2 + C.crouch, t4 = t3 + C.leap;
+        if (t < t1) { // 從旁邊慢慢探出
+          const u = t / t1;
+          x = xHide + (xPeek - xHide) * easeOut(u); y = ay; alpha = easeOut(u); wagSpeed = 5; amp = 0.24; phase = 'cheer-peek';
+        } else if (t < t2) { // 滑到起跳點
+          x = xPeek + (xa - xPeek) * ease((t - t1) / C.glide); y = ay; wagSpeed = 5.5; amp = 0.28; phase = 'cheer-glide';
+        } else if (t < t3) { // 蓄力：身體往下沉一點、頭稍微低下再回來
+          const v = (t - t2) / C.crouch;
+          x = xa; y = ay + 4 * Math.sin(Math.PI * v); pitch = 0.14 * Math.sin(Math.PI * v); wagSpeed = 3.5; amp = 0.2; phase = 'cheer-crouch';
+        } else if (t < t4) { // 躍起：柔和的弧線往上、在空中慢慢翻轉（後空翻），再沿弧線落回
+          const u = (t - t3) / C.leap;
+          x = xa + (ax - xa) * ease(u);
+          y = ay - H * Math.sin(Math.PI * u);
+          const flip = ease(clamp01((u - 0.1) / 0.8));
+          pitch = -Math.PI * 2 * C.turns * flip - 0.3 * Math.sin(Math.PI * 2 * u);
+          wagSpeed = 6; amp = 0.34; phase = 'cheer-leap';
+          if (!puffedLeap) { puffedLeap = true; puff(xa, ay + L * 0.12, 4); }
+        } else { // 落回：輕輕沉下再浮起，接上巡游
+          const v = (t - t4) / C.settle;
+          x = ax; y = ay + 4 * Math.sin(Math.PI * v) * (1 - v); phase = 'cheer-settle';
+          if (!puffedLand) { puffedLand = true; puff(ax, ay + L * 0.12, 3); }
+        }
+      } else if (t < enterDur) {
+        phase = 'calm';
+        if (t < K.peek) { // 慢慢探頭（同時淡入）
+          const u = t / K.peek;
+          x = xHide + (xPeek - xHide) * easeOut(u); alpha = easeOut(u); wagSpeed = 4; amp = 0.22;
+        } else if (t < K.peek + K.hold) {
+          x = xPeek; wagSpeed = 3.5; amp = 0.2;
+        } else { // 悠閒滑行游入
+          x = xPeek + (ax - xPeek) * ease((t - K.peek - K.hold) / K.glide); wagSpeed = 4.5; amp = 0.26;
+        }
+        const w = Math.sin(Math.PI * 3 * t / calmDur);  // 1.5 次輕微起伏，進場結束時剛好回到 0
+        y = ay + 2 * w;
+        pitch = 0.05 * w;
+      } else { // 自由巡游
+        if (roam.mode === 'hover') {
+          roam.left -= dt;
+          if (!roam.target) {
+            roam.cross = roam.untilCross <= 0;
+            roam.target = roam.cross ? pickCross() : pickTarget();
+            if (!roam.target && !roam.cross) { roam.target = pickCross(); roam.cross = !!roam.target; } // 這塊空白太小、找不到目標：直接穿越
+            if (!roam.target) { roam.cross = false; roam.left = Math.max(roam.left, 0.6); }
+          }
+          const want = roam.target && Math.abs(roam.target[0] - roam.x) > 8 ? Math.sign(roam.target[0] - roam.x) : roam.face >= 0 ? 1 : -1;
+          roam.face += Math.max(-R.turn * dt, Math.min(R.turn * dt, want - roam.face)); // 停下來時慢慢轉身
+          if (roam.left <= 0 && roam.target && Math.abs(want - roam.face) < 0.05) {
+            if (free(roam.target[0], roam.target[1], HW, HH) && (roam.cross || pathFree(roam.x, roam.y, roam.target[0], roam.target[1]))) { // 出發前再確認一次（畫面可能捲動過）
+              roam.untilCross = roam.cross ? Math.round(rnd(R.cross[0], R.cross[1])) : roam.untilCross - 1;
+              roam.face = want; roam.mode = 'swim'; roam.from = [roam.x, roam.y]; roam.u = 0;
+              roam.dur = Math.hypot(roam.target[0] - roam.x, roam.target[1] - roam.y) / speed * 1.4;
+            } else roam.target = null;
+          }
+          wagSpeed = 3; amp = 0.18;
+        } else {
+          roam.u = Math.min(1, roam.u + dt / roam.dur);
+          const e = ease(roam.u), [fx, fy] = roam.from, [tx, ty] = roam.target;
+          roam.x = fx + (tx - fx) * e; roam.y = fy + (ty - fy) * e;
+          const v = 6 * roam.u * (1 - roam.u);             // 相對速度（0 → 1.5 → 0）
+          pitch = Math.max(-0.35, Math.min(0.35, Math.atan2(ty - fy, Math.abs(tx - fx) + 1))) * Math.min(1, v);
+          wagSpeed = 3 + 3 * v / 1.5; amp = 0.2 + 0.1 * v / 1.5;
+          if (roam.u >= 1) { roam.mode = 'hover'; roam.left = rnd(R.hover[0], R.hover[1]); roam.target = null; roam.cross = false; }
+        }
+        bobT += dt;
+        x = roam.x; y = roam.y + Math.sin(bobT * 1.4) * 2.5;
+        face = Math.abs(roam.face) < 0.12 ? (roam.face < 0 ? -0.12 : 0.12) : roam.face; // 轉身時身體變窄再翻面
+        pitch += -Math.sin(bobT * 1.4) * 0.05;
+        phase = 'roam-' + roam.mode + (roam.cross && roam.mode === 'swim' ? '-cross' : '');
+        roam.dim += ((free(roam.x, roam.y, HW * 0.8, HH * 0.8) ? 1 : R.behindAlpha) - roam.dim) * Math.min(1, dt * 3); // 在文字後面時變淡
+        alpha = roam.dim;
+        nextPuff -= dt;
+        if (nextPuff <= 0 && !reduceMotion.matches) { nextPuff = rnd(R.bubble[0], R.bubble[1]); puff(x + face * L * 0.4, y - L * 0.08, 1); }
+      }
+      if (reduceMotion.matches) { amp = 0; pitch = 0; x = ax; y = ay; face = -s; alpha = 1; }
+      wagAmp += (amp - wagAmp) * Math.min(1, dt * 4);
+      wagPh += dt * wagSpeed;
+      const wag = Math.sin(wagPh) * wagAmp;
+      const top = M.scroll + 'px';
+      if (cv.style.top !== top) cv.style.top = top; // 面板捲動時畫布跟著留在面板可視範圍
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, M.W, M.H);
+      g.save();
+      g.translate(-M.ox, -M.oy); // 計算用的座標相對於結算畫面，畫的時候換成面板內的座標
+      for (let k = bubbles.length - 1; k >= 0; k--) { // 少量小泡泡：往上飄、淡出
+        const b = bubbles[k];
+        b.t += dt; b.y -= b.vy * dt;
+        if (b.t >= b.life) { bubbles.splice(k, 1); continue; }
+        g.globalAlpha = 0.55 * (1 - b.t / b.life);
+        g.strokeStyle = 'rgba(225, 245, 255, 1)';
+        g.lineWidth = 1;
+        g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.stroke();
+      }
+      g.globalAlpha = alpha;
+      Art.drawQQSilhouette(g, x, y, L, pitch, wag, face, QQ_FX.color, dpr);
+      g.globalAlpha = 1;
+      g.restore();
+      cv._qq = { t: +t.toFixed(2), x: +x.toFixed(1), y: +y.toFixed(1), face: +face.toFixed(2), phase, pitch: +pitch.toFixed(3), alpha: +alpha.toFixed(2), L, H, anchor: [ax, ay], side: s, M };
+      if (!reduceMotion.matches || t < 0.1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
   // 星星落地時冒出幾顆小氣泡
   function starBubbles(el) {
@@ -4017,6 +4666,7 @@
   // 開始某一關（i = LEVELS 的索引）
   function startLevel(i) {
     levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i));
+    flushBags(); levelBag = 0; levelLucky = false; bagLog = []; lootLog = []; // 第一百零八節：上一場沒收的金幣袋入帳後移除，這一場重新計算
     if (pauseMode) closePausePanel(); setPaused(false); // 新的一場不會停在暫停狀態（第六十三節）
     battleToken++;
     unlockBoard(true); // 重新開始或換關：解除上一場的攻擊鎖定
@@ -4091,7 +4741,7 @@
     diving = true;
     peekEnd(); // 長按查看名稱中轉場：立即清除
     // 從戰鬥中出發（重新開始／下一關）：先停住舊的這一場，轉場期間不再結算光點、勝負或頒獎
-    if (document.body.classList.contains('screen-game')) { battleToken++; awardToken++; pendingOrbs = []; over = true; }
+    if (document.body.classList.contains('screen-game')) { flushBags(); battleToken++; awardToken++; pendingOrbs = []; over = true; } // 第一百零八節：轉場前先收掉金幣袋
     const ch = LEVELS[i] ? LEVELS[i].chapterIndex : 0;
     const theme = CONFIG.dive.themes[ch] || CONFIG.dive.themes[0];
     let token = null;
@@ -4405,6 +5055,7 @@
   async function rescueTimeout() {
     const r = rescueOf();
     rescueState = 'fail';
+    flushBags(); // 第一百零八節
     battleToken++; // 中止這一步還沒跑完的消除、光點與怪物攻擊
     const token = battleToken;
     pendingOrbs = [];
@@ -4741,6 +5392,10 @@
     },
     findLines, groupLines, findMove, trySwap, restart, comboOf, areaOf,
     get lastAttacks() { return lastAttacks; },  // 上一步怪物攻擊結果
+    get coinBags() { return { open: bagsOpen, levelBag, idle: +lootIdle.toFixed(2), loot: lootLog, autoSec: BAG.autoSec, bags: bags.map((b) => ({ id: b.id, n: b.n, lucky: b.lucky, tier: b.el.className.split(' ')[1], state: b.state, credited: b.credited, x: Math.round(b.x), y: Math.round(b.y), size: Math.round(b.size) })), log: bagLog }; }, // 第一百零八節：金幣袋狀態（測試用）
+    collectBag(id) { const b = bags.find((x) => x.id === id); if (b && b.state === 'ready' && !paused && !dialogOpen && !over) collectBag(b, 0, 'tap'); return !!b; }, // 同點擊（測試用）
+    get guardRewardLog() { return guardRewardLog; }, // 受傷延遲獎勵的紀錄（第一百零四節；第一百零六節起由實際扣血觸發，測試用）
+    guardRewardCfg: GUARD_REWARD,                  // 延遲秒數等設定（測試用，可直接改）
     get lastHeals() { return lastHeals; },      // 上一步治療型小兵的治療結果
     get lastPath() { return pathLog; },          // 上一步兄弟衝刺經過、記下要清除的格子（第四十七節）
     get lastGolden() { return lastGolden; },     // 上一次金海豚獎勵（第四十八節）

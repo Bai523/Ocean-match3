@@ -382,6 +382,9 @@ body[data-ch="5"]::before { filter: brightness(1.4); }
 /* ---- 通關頒獎：星星逐顆降落 ---- */
 #overlayText, .overlay-buttons { transition: opacity 0.4s ease; }
 .panel.awarding #overlayText, .panel.awarding .overlay-buttons { opacity: 0; pointer-events: none; }
+/* 第一百零二、一百零五、一百零六節：結算面板的海豚 QQ 剪影層（在面板內、文字與按鈕之下，不攔截任何點擊、不佔排版空間） */
+.overlay .panel > .rp-qq { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; } /* 第一百零六節：放在面板裡、文字與按鈕下面 */
+.overlay .panel > h2, .overlay .panel > .stars, .overlay .panel > .overlay-text, .overlay .panel > .overlay-buttons { position: relative; z-index: 1; }
 .stars .ostar {
   position: relative;
   display: inline-block;
@@ -1616,3 +1619,29 @@ body.screen-menu #resetSaveBtn.bf-on {
   .pause-box { padding: 18px 16px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .pause-overlay { animation: none; } }
+
+/* 第一百零八節：怪物死亡掉落的金幣袋（game.js 每幀設定 transform）。在整頁特效層（z-index 50）之上，爆炸不會蓋住 */
+.coin-bag { position: absolute; left: 0; top: 0; z-index: 56; pointer-events: none; will-change: transform;
+  filter: drop-shadow(0 0 6px rgba(255, 214, 80, 0.85)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.coin-bag svg { display: block; overflow: visible; }
+.coin-bag-n { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 2px); font: 900 12px/1 "Segoe UI", "Microsoft JhengHei", sans-serif;
+  color: #fff3b0; -webkit-text-stroke: 3px #6a3d00; paint-order: stroke fill; white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+.coin-bag.landed .coin-bag-n { opacity: 1; }
+.coin-bag.boss .coin-bag-n { transform: translate(-50%, -3px); } /* 第一百零九節：頭目袋有王冠，數字再往上一點 */
+.coin-bag.landed { animation: bagGlow 1.8s ease-in-out infinite; } /* 地上等待：慢慢呼吸的金光（不閃爍） */
+.coin-bag.ready { pointer-events: auto; cursor: pointer; animation: bagBlink 0.9s ease-in-out infinite; } /* 第一百零九節：收集階段閃爍提示（亮度與金色外光一起起伏，不蓋住造型） */
+.coin-bag.ready::after { content: ""; position: absolute; left: 50%; top: 58%; width: 120%; height: 120%; border-radius: 50%; border: 2px solid rgba(255, 230, 120, 0.9);
+  transform: translate(-50%, -50%) scale(0.8); opacity: 0; animation: bagRing 0.9s ease-out infinite; pointer-events: none; }
+@keyframes bagBlink {
+  0%, 100% { filter: brightness(1) drop-shadow(0 0 4px rgba(255, 214, 80, 0.6)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+  50% { filter: brightness(1.28) drop-shadow(0 0 13px rgba(255, 226, 100, 1)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+}
+@keyframes bagRing { 0% { transform: translate(-50%, -50%) scale(0.75); opacity: 0.85; } 100% { transform: translate(-50%, -50%) scale(1.15); opacity: 0; } }
+.coin-bag.lucky { filter: drop-shadow(0 0 9px rgba(255, 236, 120, 1)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+@keyframes bagGlow {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 214, 80, 0.55)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+  50% { filter: drop-shadow(0 0 11px rgba(255, 220, 90, 1)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+}
+.stat.bag-pop #coins { display: inline-block; animation: bagCoinPop 0.45s ease-out; }
+@keyframes bagCoinPop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .coin-bag.landed { animation: none; } .coin-bag.ready::after { animation: none; opacity: 0.7; } }
