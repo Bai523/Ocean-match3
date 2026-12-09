@@ -4981,11 +4981,41 @@ window.Art = (() => {
   }
 
   // ---- 怪物區背景：依章節換主題（theme = 章節編號 1～7；沒給或不認得 → 第 1 章珊瑚礁） ----
-  function drawMonsterBackdrop(ctx, w, h, time = 0, theme = 1) {
+  // far（第一百一十一節）：選用的「遠景」繪製函式，在背景底色畫完、光束／地形／植物之前呼叫一次（章節頭目背景剪影用）
+  let bdFar = null;
+  function bdFarPass(ctx, w, h) { const f = bdFar; bdFar = null; if (f) { ctx.save(); try { f(ctx, w, h); } catch (e) { console.error(e); } ctx.restore(); } }
+  function drawMonsterBackdrop(ctx, w, h, time = 0, theme = 1, far = null) {
     const fn = BACKDROPS[theme] || backdropReef;
+    bdFar = typeof far === 'function' ? far : null;
     ctx.save();
     fn(ctx, w, h, time);
     ctx.restore();
+    bdFarPass(ctx, w, h); // 保險：背景沒經過底色函式時，最後補畫（仍在怪物之前）
+  }
+
+  // 各戰鬥背景的地面線（第一百一十六節）：畫地面與章節頭目剪影的下界都讀這裡，兩邊不會不一致。數值是畫布高的比例（越大越低）。
+  // bdGround 型：[左, 中, 右]，中間兩段二次曲線的控制點分別再高 0.03、低 0.03（見 bdGround）。平地板型：[高度]。
+  const GROUND = { kelp: [0.86, 0.88, 0.85], wreck: [0.86, 0.85, 0.87], deepJelly: [0.87, 0.86, 0.88], ice: [0.86, 0.87, 0.85], fortress: [0.86], castle: [0.84], throne: [0.82] };
+  const GROUND_REEF = [0.86, 0.8, 0.85, 0.9, 0.84]; // 珊瑚礁沙地：起點、控制點、中點、控制點、終點
+  const GROUND_OF = { 1: 'reef', 2: 'kelp', 3: 'wreck', 4: 'deepJelly', 5: 'ice', 6: 'fortress', 7: 'castle', throne: 'throne' };
+  function groundQuad(theme) { // 轉成 [y0, c1, y1, c2, y2]（控制點 x 固定 0.25、0.75）
+    const k = GROUND_OF[theme] || 'reef';
+    if (k === 'reef') return GROUND_REEF;
+    const g = GROUND[k];
+    if (g.length === 1) return [g[0], g[0], g[0], g[0], g[0]];
+    return [g[0], (g[0] + g[1]) / 2 - 0.03, g[1], (g[1] + g[2]) / 2 + 0.03, g[2]];
+  }
+  // 地面線在橫向位置 x（0～1）的高度（畫布高比例）
+  function backdropGroundY(theme, x) {
+    const q = groundQuad(theme), t = Math.max(0, Math.min(1, x)) * 2;
+    const [a, c, b] = t <= 1 ? [q[0], q[1], q[2]] : [q[2], q[3], q[4]], u = t <= 1 ? t : t - 1;
+    return (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;
+  }
+  // x0～x1 範圍內地面的最高點（數值最小）
+  function backdropGroundTop(theme, x0, x1) {
+    let m = 1; const n = 24;
+    for (let i = 0; i <= n; i++) m = Math.min(m, backdropGroundY(theme, x0 + ((x1 - x0) * i) / n));
+    return m;
   }
 
   // 背景共用小工具（座標都用 0～1 的比例，跟著畫布大小縮放）
@@ -4994,6 +5024,7 @@ window.Art = (() => {
     stops.forEach(([o, c]) => g.addColorStop(o, c));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    bdFarPass(ctx, w, h); // 第一百一十一節：底色之後、其他背景之前
   }
   function bdRays(ctx, w, h, time, alpha, tint = '255,255,255', n = 4) {
     ctx.save();
@@ -5092,7 +5123,7 @@ window.Art = (() => {
     // 遠方岩堆
     bdPoly(ctx, w, h, [[0, 0.8], [0.1, 0.62], [0.2, 0.7], [0.3, 0.64], [0.38, 0.78], [0.62, 0.78], [0.72, 0.6], [0.84, 0.68], [0.92, 0.58], [1, 0.66], [1, 1], [0, 1]], 'rgba(20,70,55,0.55)');
     // 地面：深綠岩床
-    bdGround(ctx, w, h, [0.86, 0.88, 0.85], '#6d8a4c', '#3f5a30');
+    bdGround(ctx, w, h, GROUND.kelp, '#6d8a4c', '#3f5a30');
     ctx.fillStyle = '#56723c';
     for (const [x, y, rx, ry] of [[0.18, 0.9, 0.04, 0.03], [0.55, 0.93, 0.03, 0.022], [0.8, 0.9, 0.05, 0.03]]) {
       ctx.beginPath(); ctx.ellipse(w * x, h * y, w * rx, h * ry, 0, 0, TAU); ctx.fill();
@@ -5157,7 +5188,7 @@ window.Art = (() => {
       ctx.beginPath(); ctx.moveTo(x, h * 0.84); ctx.quadraticCurveTo(x - w * 0.02, h * (0.6 - k * 0.03), x + w * 0.01, h * (0.5 - k * 0.02)); ctx.stroke();
     }
     // 灰沙地
-    bdGround(ctx, w, h, [0.86, 0.85, 0.87], '#a89a78', '#776a4e');
+    bdGround(ctx, w, h, GROUND.wreck, '#a89a78', '#776a4e');
     // 半埋在沙裡的錨與鐵鍊
     ctx.save();
     ctx.translate(w * 0.06, h * 0.86);
@@ -5230,7 +5261,7 @@ window.Art = (() => {
     ctx.restore();
     // 深色岩床
     bdPoly(ctx, w, h, [[0, 0.74], [0.12, 0.6], [0.22, 0.72], [0.36, 0.8], [0.64, 0.8], [0.76, 0.66], [0.88, 0.58], [1, 0.7], [1, 1], [0, 1]], 'rgba(20,24,70,0.85)');
-    bdGround(ctx, w, h, [0.87, 0.86, 0.88], '#2a2f6a', '#141640');
+    bdGround(ctx, w, h, GROUND.deepJelly, '#2a2f6a', '#141640');
     // 發光海葵（左右兩叢，觸手尖端會呼吸發光）
     for (const [x, n, col] of [[0.07, 6, '120,240,255'], [0.15, 4, '255,140,220'], [0.86, 5, '190,150,255'], [0.94, 6, '120,240,255']]) {
       const bx = w * x, by = h * 0.9;
@@ -5281,7 +5312,7 @@ window.Art = (() => {
     ctx.fillStyle = 'rgba(170,225,245,0.6)';
     ctx.fillRect(0, 0, w, h * 0.025);
     // 雪白海床與冰塊
-    bdGround(ctx, w, h, [0.86, 0.87, 0.85], '#f2fbff', '#a8d4ea');
+    bdGround(ctx, w, h, GROUND.ice, '#f2fbff', '#a8d4ea');
     for (const [x, y, s, r] of [[0.08, 0.86, 0.035, 0.2], [0.13, 0.9, 0.022, -0.3], [0.88, 0.85, 0.04, -0.15], [0.94, 0.9, 0.025, 0.35], [0.5, 0.93, 0.015, 0.1]]) {
       ctx.save();
       ctx.translate(w * x, h * y);
@@ -5360,7 +5391,7 @@ window.Art = (() => {
     ctx.lineWidth = 1;
     for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(w * i / 8, h * wallTop); ctx.lineTo(w * i / 8, h * 0.85); ctx.stroke(); }
     // 金屬地板（鋼板＋鉚釘）
-    const fy = h * 0.86;
+    const fy = h * GROUND.fortress[0];
     const fg = ctx.createLinearGradient(0, fy, 0, h);
     fg.addColorStop(0, '#6d7e8c'); fg.addColorStop(1, '#3a4854');
     ctx.fillStyle = fg;
@@ -5456,7 +5487,7 @@ window.Art = (() => {
       ctx.fillRect(bx - bw * 0.65, top - h * 0.015, bw * 1.3, h * 0.02);
     }
     // 石磚地板＋中間通往王座的紅毯
-    const fy = h * 0.84;
+    const fy = h * GROUND.castle[0];
     const fg = ctx.createLinearGradient(0, fy, 0, h);
     fg.addColorStop(0, '#4a3f6e'); fg.addColorStop(1, '#241d3e');
     ctx.fillStyle = fg;
@@ -5652,7 +5683,7 @@ window.Art = (() => {
     }
 
     // 地板：石磚
-    const fy = h * 0.82;
+    const fy = h * GROUND.throne[0];
     const fg = ctx.createLinearGradient(0, fy, 0, h);
     fg.addColorStop(0, '#4c4072'); fg.addColorStop(1, '#251d40');
     ctx.fillStyle = fg;
@@ -5704,6 +5735,7 @@ window.Art = (() => {
     g.addColorStop(1, '#0d5a8c');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    bdFarPass(ctx, w, h); // 第一百一十一節：底色之後、其他背景之前
 
     // 光束
     ctx.save();
@@ -5759,9 +5791,10 @@ window.Art = (() => {
     sg.addColorStop(1, '#b8965a');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.moveTo(0, h * 0.86);
-    ctx.quadraticCurveTo(w * 0.25, h * 0.8, w * 0.5, h * 0.85);
-    ctx.quadraticCurveTo(w * 0.75, h * 0.9, w, h * 0.84);
+    const R = GROUND_REEF;
+    ctx.moveTo(0, h * R[0]);
+    ctx.quadraticCurveTo(w * 0.25, h * R[1], w * 0.5, h * R[2]);
+    ctx.quadraticCurveTo(w * 0.75, h * R[3], w, h * R[4]);
     ctx.lineTo(w, h);
     ctx.lineTo(0, h);
     ctx.closePath();
@@ -5965,6 +5998,10 @@ window.Art = (() => {
   //   其他用途（敵方治療、金幣）維持原本 0.45 秒＋隨機延遲。
   const ORB_LIFE_BASE = 0.45;
   const ORB_FLY = { base: 0.5, perPx: 1 / 1200 };
+  // 第一百零七節：攻擊／防禦／迴避光點的飛行放慢倍率（飛行秒數 × 倍率）【暫定，初始測試值】。
+  //   軌跡、數量、顏色、大小、緩動曲線都不變；效果仍在光點落地那一刻才生效（製作人確認：跟著落地時間一起延後）。
+  //   拖尾保留時間也乘同一倍率，讓拖尾在畫面上的長度與原本相同。削弱（水母）、敵方治療、金幣不受影響。
+  const ORB_SLOW = { attack: 1.3, defense: 1.3, evade: 1.3 };
   const CREATURE_ORB = new Set(['attack', 'defense', 'evade', 'weaken']);
   // 命中粒子（spark／drop）同時最多幾顆：超過時新的命中只畫閃光與衝擊波
   const HIT_PARTICLE_CAP = 120;
@@ -6005,8 +6042,9 @@ window.Art = (() => {
     const bend = (Math.random() < 0.5 ? -1 : 1) * len * (0.15 + Math.random() * 0.2);
     const creature = CREATURE_ORB.has(kind);
     const delay = creature ? 0 : Math.random() * 0.15; // 生物光點：同一波同時出發
-    const life = creature ? ORB_FLY.base + len * ORB_FLY.perPx : ORB_LIFE_BASE;
-    orbs.push({
+    const slow = ORB_SLOW[kind] || 1; // 第一百零七節
+    const life = creature ? (ORB_FLY.base + len * ORB_FLY.perPx) * slow : ORB_LIFE_BASE;
+    orbs.push({ slow,
       x0: fromX, y0: fromY, x1: toX, y1: toY,
       cx: (fromX + toX) / 2 - dy / len * bend, cy: (fromY + toY) / 2 + dx / len * bend,
       start: performance.now() + delay * 1000, t: -delay, life,
@@ -7102,7 +7140,7 @@ window.Art = (() => {
       const y = u * u * o.y0 + 2 * u * e * o.cy + e * e * o.y1;
       // 尾巴只留最近一小段時間的位置，畫面卡頓時也不會拉成長線
       o.trail.push([x, y, o.t]);
-      const keep = o.kind === 'weaken' ? 0.14 * (o.life / ORB_LIFE_BASE) : o.kind === 'coin' ? 0.16 : 0.3; // 生物光點：保留最近 0.3 秒的位置，越飛越快拖尾就越長
+      const keep = o.kind === 'weaken' ? 0.14 * (o.life / ORB_LIFE_BASE) : o.kind === 'coin' ? 0.16 : 0.3 * (o.slow || 1); // 第一百零七節：放慢的光點拖尾時間同倍率拉長（畫面長度不變）； 生物光點：保留最近 0.3 秒的位置，越飛越快拖尾就越長
       while (o.trail.length > 2 && o.t - o.trail[0][2] > keep) o.trail.shift();
       if (o.kind === 'weaken') { drawJellyOrb(o, x, y); continue; }
       lctx.save();
@@ -7636,6 +7674,32 @@ window.Art = (() => {
   const diveBusy = () => !!diveActive;
 
 
+  // ======================= 結算面板的海豚 QQ 剪影（DESIGN.md 第一百零二節）=======================
+  // 用現有的 QQ 海豚美術（drawDolphin）每格畫到暫存畫布，整個填成單一淡色當剪影（尾巴擺動 wag 每格不同，所以不快取）。
+  // (x, y) = 中心；L = 身長（CSS 像素）；angle = 身體傾斜；face = 面向（1 向右、−1 向左，中間值 = 轉身中變窄）；dpr = 畫布倍率
+  const qqSil = { cv: null };
+  function drawQQSilhouette(ctx, x, y, L, angle, wag, face, color, dpr = 1) {
+    const S = Math.ceil(L * 1.7 * dpr);
+    if (!qqSil.cv) qqSil.cv = document.createElement('canvas');
+    const c = qqSil.cv;
+    if (c.width !== S) { c.width = S; c.height = S; }
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, S, S);
+    drawDolphin(g, S / 2, S / 2, L * dpr, 0, wag, false, false, false);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color;
+    g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(face, 1);
+    ctx.rotate(angle);
+    ctx.drawImage(c, -S / dpr / 2, -S / dpr / 2, S / dpr, S / dpr);
+    ctx.restore();
+  }
+
   // ======================= 遠方生物剪影（DESIGN.md 第五十節）=======================
   // 用現有怪物美術（drawMonster）先畫一次到暫存畫布，整個填成單一暗色、稍微模糊，當作剪影圖；之後每格只要貼圖，很省。
   // 畫在 #bgSwimmers（頁面背景之上、所有介面之下、不攔截操作）。不進怪物資料、不參與任何判定。
@@ -7815,6 +7879,8 @@ window.Art = (() => {
     // 打怪第一階段
     MONSTERS,
     drawMonsterBackdrop,
+    backdropGroundY,
+    backdropGroundTop,
     drawMonster,
     monsterBounds,      // 怪物圖實際顯示範圍（快取）
     monsterHudOffset,   // 頭上 UI 距中心的高度（自動避開圖案）
@@ -7835,6 +7901,7 @@ window.Art = (() => {
     drawRescueCage,
     drawBrother,
     drawQQPortrait,     // QQ 對話頭像（玻璃外環，第五十五節）
+    drawQQSilhouette,   // 結算面板的 QQ 剪影（第一百零二節）
     drawWhale,
     spawnBrotherCameo,
     cameoActive,

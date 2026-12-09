@@ -157,9 +157,9 @@
       lobster:     { role: '重裝戰士' },                 // 能力未確認：沒有特殊技能
       seasnake:    { role: '高速突襲型' },               // 每 1 步攻擊一次：關卡表 every: 1（沿用原本的攻擊倒數）
       angler:      { role: '菁英型' },                   // 沿用既有的深海燈籠魚王（原本沒有技能）
-      //   guard：每次攻擊完成後 ① 自我治療 最大 HP × healPct（不超過最大 HP）② 所有活著的敵人防禦 +defUp（持續到戰鬥結束或這隻鱟死亡）。
+      //   guard：每次攻擊完成後 ① 治療血量百分比最低、有受傷的夥伴（不含自己）目標最大 HP × healPct（不超過最大 HP）② 所有活著的敵人防禦 +defUp（持續到戰鬥結束或這隻鱟死亡）。
       //   每隻鱟各自記錄自己加給每個敵人的防禦；鱟死亡時只移除牠自己加的部分，而且只移除一次。
-      horseshoe:   { role: '防禦支援型', defClass: '普通防禦型', guard: { healPct: 0.03, defUp: 1 } }, // healPct 3%【已定案】（製作人 2026-12-09：治癒型統一降為 3%；原暫用 5%）；只治療自己（製作人確認不改治療對象）
+      horseshoe:   { role: '防禦支援型', defClass: '普通防禦型', guard: { healPct: 0.03, defUp: 1 } }, // healPct 3%【已定案】（製作人 2026-12-09：治癒型統一降為 3%；原暫用 5%）；治療對象：血量百分比最低的受傷夥伴，不能治療自己【已定案】（製作人 2026-12-09，原本只治療自己）
       // 第 4 章小怪（企畫書「第四章：深海水母海域－五種螢光水母敵人」）
       //   lure（範圍攻擊吸引）：場上有藍色水母時，海星的全體攻擊整次改由「目前 HP 最高」的藍色水母承受，其他敵人不受傷；
       //   每次海星攻擊命中時重新判定；藍色水母全倒後恢復全體攻擊。只影響海星，海豚大合體不受影響。
@@ -2363,17 +2363,24 @@
     }
     if (guardOf(m) && playerHp > 0 && alive(m)) await guardAfterAttack(i);
   }
-  // 盾牌戰士鱟：攻擊完成後 ① 自我治療 ② 所有活著的敵人防禦 +defUp。
+  // 盾牌戰士鱟：攻擊完成後 ① 治療血量百分比最低、有受傷的夥伴（不含自己；2026-12-09 製作人指定，原本是自我治療）② 所有活著的敵人防禦 +defUp。
   // m.given[k] = 這隻鱟目前加給第 k 隻敵人的防禦；敵人身上的 buffDef = 所有鱟 given 的加總。
   async function guardAfterAttack(i) {
-    const m = monsters[i], g = guardOf(m), L = monsterLayout(i);
-    const heal = Math.min(m.maxHp - m.hp, Math.max(1, Math.round(m.maxHp * g.healPct)));
-    const rec = { guard: monsterName(m, i), heal: 0, defUp: [] };
+    const m = monsters[i], g = guardOf(m);
+    let t = -1; // 治療對象：同百分比取最前面那隻；沒有受傷的夥伴就不治療
+    monsters.forEach((x, k) => {
+      if (k === i || !alive(x) || x.hp >= x.maxHp) return;
+      if (t < 0 || x.hp / x.maxHp < monsters[t].hp / monsters[t].maxHp) t = k;
+    });
+    const tm = t >= 0 ? monsters[t] : null;
+    const heal = tm ? Math.min(tm.maxHp - tm.hp, Math.max(1, Math.round(tm.maxHp * g.healPct))) : 0; // 不超過最大 HP
+    const rec = { guard: monsterName(m, i), target: tm ? monsterName(tm, t) : null, heal: 0, defUp: [] };
     if (heal > 0) {
-      m.hp += heal;
-      m.predHp = m.hp;
+      const Lt = monsterLayout(t);
+      tm.hp += heal;
+      tm.predHp = tm.hp;
       rec.heal = heal;
-      damageNumber(L.cx, L.cy - L.sz * 0.25, heal, 'heal');
+      damageNumber(Lt.cx, Lt.cy - Lt.sz * 0.25, heal, 'heal');
       sfx('orbHit', { kind: 'heal', amount: heal });
     }
     if (!m.given) m.given = monsters.map(() => 0);
@@ -2387,7 +2394,7 @@
     });
     sfx('orbHit', { kind: 'defense', amount: g.defUp });
     lastGuard.push(rec);
-    if (debug) logLine(`🛡 ${monsterName(m, i)}：自我治療 +${heal}、全體防禦 +${g.defUp}`);
+    if (debug) logLine(`🛡 ${monsterName(m, i)}：治療 ${rec.target || '（沒有受傷的夥伴）'} +${heal}、全體防禦 +${g.defUp}`);
     updateHud();
     await sleep(animDur('guard') * 1000);
   }
@@ -3127,6 +3134,7 @@
     peekEnd(); // 長按查看名稱中切換畫面：立即清除
     if (pauseMode) closePausePanel(); setPaused(false); // 暫停面板一律關掉（第六十三節）
     flushBags(); // 第一百零八節
+    bossShadowPrebuild(); // 第一百一十三節
     battleToken++;
     rescueState = null;
     pendingOrbs = [];
@@ -3424,7 +3432,7 @@
     if (m.fixedDamage) out.push(`每次受到的傷害固定為 <b>${m.fixedDamage}</b>（海豚大合體除外）`);
     if (m.heal) out.push(`不攻擊；定期治療受傷最重的${m.heal.self ? '夥伴（包含自己）' : '夥伴（不含自己）'}，回復最大 HP 的 ${Math.round(m.heal.pct * 100)}%`);
     if (m.jellify) out.push(`不攻擊；倒數結束時把一般方塊變成水母方塊，並讓你 <b>${m.jellify.lockTurns}</b> 回合無法操作`);
-    if (m.guard) out.push(`攻擊後自我治療最大 HP 的 ${Math.round(m.guard.healPct * 100)}%，並讓所有敵人防禦 +${m.guard.defUp}`);
+    if (m.guard) out.push(`攻擊後治療受傷最重的夥伴（不含自己），回復最大 HP 的 ${Math.round(m.guard.healPct * 100)}%，並讓所有敵人防禦 +${m.guard.defUp}`);
     if (m.lure) out.push('海星的全體攻擊會由牠替同伴承受');
     if (m.pierce) out.push('攻擊<b>無視你的防禦</b>（迴避照常判定）');
     if (m.hits) out.push(`每次攻擊連續 <b>${m.hits}</b> 下`);
@@ -3743,9 +3751,198 @@
   }
 
   const uiPass = [];
+  // ---------- 章節頭目背景剪影（DESIGN.md 第一百一十一節）----------
+  // 自由巡游＋隨機浮現／隱沒（第一百一十二節），在地面線以上活動（第一百一十六節）。對應：每章最後一個 boss 關（X-7）的第一隻怪物 = 該章頭目（7 章是 7-7 鯊魚王）。剪影用 art.js 現有的怪物圖產生（和圖鑑剪影同方法），不另做造型。
+  // 只有美術存在（Art.MONSTERS 有這個種類）才畫；沒有就不畫，不會拿別章的頭目代替。
+  // 在 art.js 背景底色之後、光束／地形／植物之前畫（drawMonsterBackdrop 的 far），所以一定在怪物、特效、介面之下；不接收任何點擊。
+  const BOSS_SHADOW = {
+    alpha: 0.22,           // 【暫定】整體透明度（暗色、低調，不搶怪物）；製作人 2026-12-09 要求再淡：0.32 → 0.22
+    color: '#020d1f',      // 剪影顏色（深海暗藍）
+    blur: 2,               // 預先模糊（px，遠處水中的朦朧感；瀏覽器不支援就不模糊）
+    rim: { color: '#bfe6ff', blur: 5, alpha: [0.07, 0.07, 0.07, 0.22, 0.055, 0.18, 0.21] }, // 【暫定】輪廓外圍淡淡的水光（深色背景的章節才看得出輪廓）；alpha 依章節 1～7（跟著本體一起降為約 0.7 倍）
+    size: 0.6,             // 【暫定】剪影高度 = 戰鬥畫布高 × size × 遠近倍率（第一百一十四節：0.85 → 0.6，遠景）
+    depth: [0.85, 1.05],   // 【暫定】遠近倍率範圍（慢慢靠近／游遠）
+    topClip: 0.45,         // 【暫定】往上最多可有 45% 身體超出畫面上緣（局部露出背、頭）
+    groundGap: 0.02,       // 【暫定】剪影（含呼吸放大與傾斜）下緣和地面線之間至少留畫布高 2%（第一百一十六節：下界改為地面線）
+    speed: 0.035,          // 【暫定】巡游速度（每秒畫布寬的比例，約 18px／秒）
+    accel: 0.6,            // 速度跟上目標速度的快慢（越小越慢越柔）
+    turnSec: 3,            // 【暫定】左右轉身所需秒數（身體先變窄再翻面，不會瞬間翻轉）
+    clip: 0.3,             // 最多有 30% 的身體可以超出畫面（不會整隻跑出去）
+    tilt: 0.12,            // 上下游動時身體傾斜的最大弧度
+    firstDelay: [0.5, 2.5],// 【暫定】進關後第一次浮現前的等待（秒，下同；都在範圍內隨機）
+    fadeIn: [3, 5],        // 【暫定】浮現
+    hold: [8, 16],         // 【暫定】停留
+    fadeOut: [3, 5.5],     // 【暫定】隱沒
+    hidden: [5, 12],       // 【暫定】隱沒後到下次浮現的間隔（隱沒時仍持續巡游）
+    breathe: 0.015, breathSec: 9, // 呼吸起伏（±1.5%，9 秒一輪）
+    artFace: -1,           // 怪物美術本身朝左（頭在左）；剪影向右游時左右翻轉
+    face: {},              // 個別頭目美術朝向和上面不同時填 1／-1
+  };
+  const bossShadowArt = {};
+  function chapterBossType(ch) { // ch：0 起算
+    const list = LEVELS.filter((l) => l.chapterIndex === ch && l.boss && l.monsters && l.monsters.length);
+    const lv = list.find((l) => l.final) || list[list.length - 1];
+    const type = lv && lv.monsters[0].type;
+    return type && Art.MONSTERS && Art.MONSTERS[type] ? type : null;
+  }
+  // 剪影圖：每種頭目、每章只做一次。照戰鬥畫布高度用小尺寸產生（讀像素的成本約為原本 1/8，避免進關卡頓），
+  // 本體與輪廓水光事先合成成一張，每幀只畫一次（第一百一十三節）。
+  function bossShadowSprite(type, ch) {
+    const key = type + '|' + ch + '|' + mh;
+    if (bossShadowArt[key] !== undefined) return bossShadowArt[key];
+    let out = null;
+    try {
+      const C = BOSS_SHADOW, S = Math.max(50, Math.min(200, Math.round(mh * 0.55))), box = Math.round(S * 3.2);
+      const kb = S / 260; // 模糊半徑跟著尺寸縮放（原本以 S=260 調的）
+      const c = document.createElement('canvas'); c.width = c.height = box;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      Art.drawMonster(g, type, box / 2, box / 2, S, { time: 0, portrait: true, noShadow: true });
+      const px = g.getImageData(0, 0, box, box).data;
+      let x0 = box, y0 = box, x1 = -1, y1 = -1;
+      for (let y = 0; y < box; y++) for (let x = 0; x < box; x++) if (px[(y * box + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 >= 0) {
+        const bBody = Math.max(0.5, C.blur * kb * 2.2), bRim = Math.max(1, C.rim.blur * kb * 2.2);
+        const pad = Math.ceil(bRim * 3 + 2), W = x1 - x0 + 1 + pad * 2, H = y1 - y0 + 1 + pad * 2;
+        const mk = () => { const v = document.createElement('canvas'); v.width = W; v.height = H; return v; };
+        out = mk();
+        const o = out.getContext('2d');
+        const rimRel = Math.min(1, (C.rim.alpha[ch] || 0) / C.alpha); // 輪廓光相對本體的濃度（畫的時候整張乘 alpha）
+        if (rimRel > 0) {
+          const rim = mk(), r = rim.getContext('2d');
+          r.filter = `blur(${bRim}px)`; r.drawImage(c, -x0 + pad, -y0 + pad); r.filter = 'none';
+          r.globalCompositeOperation = 'source-in'; r.fillStyle = C.rim.color; r.fillRect(0, 0, W, H);
+          r.globalCompositeOperation = 'destination-out'; r.drawImage(c, -x0 + pad, -y0 + pad);
+          o.globalAlpha = rimRel; o.drawImage(rim, 0, 0); o.globalAlpha = 1;
+        }
+        const body = mk(), b = body.getContext('2d');
+        b.filter = `blur(${bBody}px)`; b.drawImage(c, -x0 + pad, -y0 + pad); b.filter = 'none';
+        b.globalCompositeOperation = 'source-in'; b.fillStyle = C.color; b.fillRect(0, 0, W, H);
+        o.drawImage(body, 0, 0);
+      }
+    } catch (e) { out = null; }
+    bossShadowArt[key] = out;
+    return out;
+  }
+  // 在選單閒置時先把 7 章的剪影做好（一次做一章），進關的第一幀就不用再做，避免卡一下
+  function bossShadowPrebuild() {
+    if (!mh || !window.Art || !Art.drawMonster) return;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    let ch = 0;
+    const next = () => {
+      if (ch >= 7) return;
+      const type = chapterBossType(ch); if (type) bossShadowSprite(type, ch);
+      ch++; idle(next, { timeout: 2000 });
+    };
+    idle(next, { timeout: 2000 });
+  }
+  let bossShadowInfo = null; // 測試用：最後一次畫的剪影
+  let bs = null; // 剪影的巡游狀態；startLevel（換關、重新開始）時清掉
+  const bsRnd = (r) => r[0] + Math.random() * (r[1] - r[0]);
+  const bsEase = (t) => t * t * (3 - 2 * t);
+  function bossShadowReset() { bs = null; }
+  function bsPick(b) { // 下一個巡游目標：至少隔 15～30% 畫布寬，避免在小範圍來回
+    // 多半沿目前方向繼續游（前方還有空間時），靠近邊緣才轉身，避免來回折返
+    const ahead = b.face > 0 ? 0.92 - b.x : b.x - 0.08;
+    let tx = 0.5;
+    if (ahead > 0.22 && Math.random() < 0.8) tx = b.x + b.face * (0.15 + Math.random() * (ahead - 0.15));
+    else for (let n = 0; n < 20; n++) { tx = 0.08 + Math.random() * 0.84; if (Math.abs(tx - b.x) >= 0.3) break; }
+    b.tx = tx; b.ty = Math.random(); b.td = bsRnd(BOSS_SHADOW.depth); b.wt = 0; // ty：在上方活動帶內的比例（0 = 最高，1 = 最低）
+  }
+  function bsInit(ch, type) {
+    const face = Math.random() < 0.5 ? 1 : -1;
+    bs = { ch, type, x: 0.15 + Math.random() * 0.7, y: null, d: bsRnd(BOSS_SHADOW.depth), vx: 0, vy: 0, face, flipK: face, phase: 'hidden', t: 0, dur: bsRnd(BOSS_SHADOW.firstDelay), a: 0, last: time, cycles: 0 };
+    bsPick(bs);
+  }
+  // 活動範圍（第一百一十六節）：下界 = 背景的實際地面線（art.js 的 GROUND，和畫地面用同一份資料），
+  // 取剪影左右寬度範圍內地面的最高點；剪影含呼吸放大、最大傾斜後的下緣，至少高出地面 groundGap。
+  // 上緣最多 45% 身體超出畫面；左右最多 30% 超出。全部用畫布比例計算，手機、桌面或尺寸改變都一樣。
+  function bsTheme() { const L = LEVELS[levelIndex]; return L.backdrop || L.chapterIndex + 1; }
+  function bsBottomLimit(h, xc, dw, w) { // 剪影中心在 xc（畫布比例）時，下緣最低可到的像素
+    const half = dw / 2 / w;
+    const top = Art.backdropGroundTop ? Art.backdropGroundTop(bsTheme(), xc - half, xc + half) : 0.8;
+    return h * (top - BOSS_SHADOW.groundGap);
+  }
+  function bsBounds(b, w, h, ratio, xc = b.x) { // 依目前大小算中心點可在的範圍（畫布比例）
+    const C = BOSS_SHADOW, dh = h * C.size * b.d, dw = dh * ratio;
+    const mx = Math.min(0.5, (dw * (0.5 - C.clip)) / w);
+    const ext = (dh * (1 + C.breathe)) / 2 + (dw / 2) * Math.sin(C.tilt + 0.03); // 下緣離中心最遠的距離（含呼吸、傾斜）
+    const y0 = (dh * (0.5 - C.topClip)) / h, y1 = Math.max(y0, (bsBottomLimit(h, xc, dw, w) - ext) / h);
+    return { x0: mx, x1: 1 - mx, y0, y1 };
+  }
+  function bsStep(b, dt, w, h, ratio) {
+    const C = BOSS_SHADOW;
+    // 浮現 → 停留 → 隱沒 → 間隔，時間都隨機
+    b.t += dt;
+    if (b.t >= b.dur) {
+      b.t = 0;
+      if (b.phase === 'hidden') { b.phase = 'in'; b.dur = bsRnd(C.fadeIn); }
+      else if (b.phase === 'in') { b.phase = 'hold'; b.dur = bsRnd(C.hold); }
+      else if (b.phase === 'hold') { b.phase = 'out'; b.dur = bsRnd(C.fadeOut); }
+      else { b.phase = 'hidden'; b.dur = bsRnd(C.hidden); b.cycles++; }
+    }
+    const u = Math.min(1, b.t / b.dur);
+    b.a = b.phase === 'in' ? bsEase(u) : b.phase === 'hold' ? 1 : b.phase === 'out' ? 1 - bsEase(u) : 0;
+    // 巡游（隱沒時也照常游，所以再出現時延續原本的位置）
+    const B = bsBounds(b, w, h, ratio);
+    if (b.y == null) b.y = B.y0 + Math.random() * (B.y1 - B.y0);
+    b.tx = Math.max(B.x0, Math.min(B.x1, b.tx));
+    const Bt = bsBounds(b, w, h, ratio, b.tx), ty = Bt.y0 + b.ty * (Bt.y1 - Bt.y0); // 目標高度依目標位置的地面計算
+    const dx = (b.tx - b.x) * w, dy = (ty - b.y) * h, dist = Math.hypot(dx, dy);
+    if (Math.abs(dx) > 0.07 * w) b.face = dx > 0 ? 1 : -1; // 目標夠遠才決定朝向（接近目標的小幅超過不會轉身）
+    b.flipK += Math.sign(b.face - b.flipK) * Math.min(Math.abs(b.face - b.flipK), (2 / C.turnSec) * dt); // 轉身：-1 ↔ 1 慢慢過渡
+    const go = Math.max(0, b.flipK * b.face); // 還在轉身時幾乎不前進
+    const spd = C.speed * w * Math.min(1, dist / (0.12 * w)) * (0.25 + 0.75 * go);
+    const k = Math.min(1, dt * C.accel);
+    b.vx += ((dist > 0 ? (dx / dist) * spd : 0) - b.vx) * k;
+    b.vy += ((dist > 0 ? (dy / dist) * spd * 0.6 : 0) - b.vy) * k;
+    b.x = Math.max(B.x0, Math.min(B.x1, b.x + (b.vx * dt) / w));
+    b.y += (b.vy * dt) / h;
+    const Bn = bsBounds(b, w, h, ratio); // 移動後依新位置的地面再檢查一次：下緣一定在地面線之上
+    b.y = Math.max(Bn.y0, Math.min(Bn.y1, b.y));
+    b.d += (b.td - b.d) * Math.min(1, dt * 0.08);
+    b.wt += dt;
+    if (dist < 0.05 * w || b.wt > 30) bsPick(b);
+  }
+  function drawBossShadow(ctx, w, h) {
+    const ch = LEVELS[levelIndex].chapterIndex;
+    // 第一百一十五節：正式頭目關（關卡資料 boss: true，和頭目音樂、紫色血條同一個判斷）完全不畫預告剪影，
+    // 也不淡出、不保留巡游狀態；離開後進一般關（含菁英怪關）由 bsInit 重新開始。
+    if (LEVELS[levelIndex].boss) { bs = null; bossShadowInfo = { ch: ch + 1, type: null, bossLevel: true, drawn: false }; return; }
+    const type = chapterBossType(ch);
+    if (!type) { bs = null; bossShadowInfo = { ch: ch + 1, type: null }; return; }
+    const img = bossShadowSprite(type, ch);
+    if (!img) { bs = null; bossShadowInfo = { ch: ch + 1, type, drawn: false }; return; }
+    if (!bs || bs.ch !== ch || bs.type !== type) bsInit(ch, type); // 換章：換成新章頭目、重新開始巡游
+    const C = BOSS_SHADOW, ratio = img.width / img.height;
+    const dt = Math.max(0, Math.min(0.25, time - bs.last)); bs.last = time;
+    bsStep(bs, dt, w, h, ratio);
+    const k = 1 + C.breathe * Math.sin((time * Math.PI * 2) / C.breathSec);
+    const dh = h * C.size * bs.d * k, dw = dh * ratio;
+    const cx = w * bs.x, cy = h * bs.y;
+    const pulse = 0.88 + 0.12 * Math.sin((time * Math.PI * 2) / C.breathSec + 0.7);
+    const sx = Math.sin((bs.flipK * Math.PI) / 2); // 轉身時寬度先縮窄再展開
+    const tiltV = Math.max(-1, Math.min(1, bs.vy / (C.speed * w * 0.6 || 1)));
+    bossShadowInfo = { ch: ch + 1, type, phase: bs.phase, a: +bs.a.toFixed(3), x: +bs.x.toFixed(3), y: +bs.y.toFixed(3), face: bs.face, flipK: +bs.flipK.toFixed(2), cx: Math.round(cx), cy: Math.round(cy), dw: Math.round(dw), dh: Math.round(dh), cycles: bs.cycles, drawn: bs.a > 0.002 };
+    if (bs.a <= 0.002) return;
+    ctx.translate(cx, cy);
+    ctx.rotate(tiltV * C.tilt * Math.sign(sx || 1) + 0.03 * Math.sin((time * Math.PI * 2) / 7));
+    ctx.scale(sx * (C.face[type] || C.artFace), 1);
+    ctx.globalAlpha = C.alpha * pulse * bs.a;
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    bossShadowInfo.alpha = +ctx.globalAlpha.toFixed(3);
+  }
+  function bossShadowSim(sec, step = 0.1) { // 測試用：用目前畫布大小快轉巡游，回傳取樣
+    const ch = LEVELS[levelIndex].chapterIndex, type = chapterBossType(ch), img = type && bossShadowSprite(type, ch);
+    if (!img || LEVELS[levelIndex].boss) return null;
+    if (!bs || bs.ch !== ch) bsInit(ch, type);
+    const out = [];
+    for (let t = 0; t < sec; t += step) { bsStep(bs, step, mw, mh, img.width / img.height); const dh = mh * BOSS_SHADOW.size * bs.d; out.push([+bs.x.toFixed(3), +bs.y.toFixed(3), bs.phase, +bs.a.toFixed(2), +bs.flipK.toFixed(2), +bs.d.toFixed(2), Math.round(bs.y * mh - dh / 2), Math.round(bs.y * mh + dh * (1 + BOSS_SHADOW.breathe) / 2 + (dh * img.width / img.height / 2) * Math.sin(BOSS_SHADOW.tilt + 0.03)), Math.round(Art.backdropGroundY(bsTheme(), bs.x) * mh), Math.round(bsBottomLimit(mh, bs.x, dh * img.width / img.height, mw))]); } // 後四項：上緣、最低下緣（含傾斜）、該處地面、下緣上限（px）
+    return out;
+  }
+
   function drawMonsters(dt) {
     mctx.clearRect(0, 0, mw, mh);
-    if (has('drawMonsterBackdrop')) Art.drawMonsterBackdrop(mctx, mw, mh, time, LEVELS[levelIndex].backdrop || LEVELS[levelIndex].chapterIndex + 1); // 每章各自的戰鬥背景
+    if (has('drawMonsterBackdrop')) Art.drawMonsterBackdrop(mctx, mw, mh, time, LEVELS[levelIndex].backdrop || LEVELS[levelIndex].chapterIndex + 1, drawBossShadow); // 每章各自的戰鬥背景；第一百一十一節：章節頭目剪影畫在背景底色之後
     else {
       const g = mctx.createLinearGradient(0, 0, 0, mh);
       g.addColorStop(0, '#0a3d6e'); g.addColorStop(1, '#06264a');
@@ -4666,6 +4863,7 @@
   // 開始某一關（i = LEVELS 的索引）
   function startLevel(i) {
     levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i));
+    bossShadowReset(); // 第一百一十一節：換關／重新開始，剪影重新開始巡游
     flushBags(); levelBag = 0; levelLucky = false; bagLog = []; lootLog = []; // 第一百零八節：上一場沒收的金幣袋入帳後移除，這一場重新計算
     if (pauseMode) closePausePanel(); setPaused(false); // 新的一場不會停在暫停狀態（第六十三節）
     battleToken++;
@@ -5010,7 +5208,7 @@
   TUTORIALS.m_seaslug     = { name: '海蛞蝓', icon: () => ({ monster: 'seaslug' }), text: '看起來呆呆的，倒數歸零時會<b>水母化</b>：<br>面板上的方塊全部變成水母（道具不受影響），而且你會被<b>硬控 2 回合</b>不能操作！<br><small>倒數變成藍色時要小心，趁早打倒牠！</small>' };
   TUTORIALS.m_lobster     = { name: '龍蝦重裝戰士', icon: () => ({ monster: 'lobster' }), text: '穿著厚重盔甲的<b>重裝戰士</b>，血多又硬。<br><small>螃蟹無視防禦、水母削弱防禦都很有效！</small>' };
   TUTORIALS.m_seasnake    = { name: '海蛇刀疤刺客', icon: () => ({ monster: 'seasnake' }), text: '動作超快，<b>每一步都會攻擊</b>。<br><small>傷害不高，但會一直累積，記得疊防禦！</small>' };
-  TUTORIALS.m_horseshoe   = { name: '盾牌戰士鱟', icon: () => ({ monster: 'horseshoe' }), text: '每次攻擊後會<b>治療自己</b>，並讓<b>所有敵人防禦 +1</b>（會一直累積）。<br><small>打倒牠，牠加的防禦就會全部消失！</small>' };
+  TUTORIALS.m_horseshoe   = { name: '盾牌戰士鱟', icon: () => ({ monster: 'horseshoe' }), text: '每次攻擊後會<b>治療</b>受傷最重的夥伴（不會治療自己），並讓<b>所有敵人防禦 +1</b>（會一直累積）。<br><small>打倒牠，牠加的防禦就會全部消失！</small>' };
   TUTORIALS.m_bluejelly   = { name: '藍色水母', icon: () => ({ monster: 'bluejelly' }), text: '防禦非常高。只要牠在場上，<b>海星的範圍攻擊會全部被牠吸走</b>，其他敵人不會受傷！<br><small>有好幾隻時，由目前血量最高的那隻承受。用螃蟹（無視防禦）或水母（削弱防禦）對付牠；海豚大合體不受影響。</small>' };
   TUTORIALS.m_pinkjelly   = { name: '粉紅色水母', icon: () => ({ monster: 'pinkjelly' }), text: '倒數歸零時<b>不攻擊</b>，改為<b>治療</b>血量比例最低的夥伴。<br><small>大家都滿血時不會治療。先打倒牠，敵人就不會一直回血！</small>' };
   TUTORIALS.m_greenjelly  = { name: '綠色水母', icon: () => ({ monster: 'greenjelly' }), text: '毒液攻擊<b>無視你的防禦</b>，海龜的防禦擋不住！<br><small>章魚的迴避仍然有效。</small>' };
@@ -5392,6 +5590,10 @@
     },
     findLines, groupLines, findMove, trySwap, restart, comboOf, areaOf,
     get lastAttacks() { return lastAttacks; },  // 上一步怪物攻擊結果
+    get bossShadow() { return bossShadowInfo; }, // 第一百一十一節：章節頭目剪影（測試用）
+    chapterBoss(ch) { return chapterBossType(ch); },
+    bossShadowSim(sec, step) { return bossShadowSim(sec, step); },
+    bossShadowCfg: BOSS_SHADOW, // 測試、微調用（同一個物件，改了立刻生效）
     get coinBags() { return { open: bagsOpen, levelBag, idle: +lootIdle.toFixed(2), loot: lootLog, autoSec: BAG.autoSec, bags: bags.map((b) => ({ id: b.id, n: b.n, lucky: b.lucky, tier: b.el.className.split(' ')[1], state: b.state, credited: b.credited, x: Math.round(b.x), y: Math.round(b.y), size: Math.round(b.size) })), log: bagLog }; }, // 第一百零八節：金幣袋狀態（測試用）
     collectBag(id) { const b = bags.find((x) => x.id === id); if (b && b.state === 'ready' && !paused && !dialogOpen && !over) collectBag(b, 0, 'tap'); return !!b; }, // 同點擊（測試用）
     get guardRewardLog() { return guardRewardLog; }, // 受傷延遲獎勵的紀錄（第一百零四節；第一百零六節起由實際扣血觸發，測試用）
