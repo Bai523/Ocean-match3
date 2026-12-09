@@ -145,7 +145,7 @@
       armorclam:   { role: '高防禦型', defClass: '極端防禦型' },
       banditfish:  { role: '普通型' },
       gemurchin:   { role: '特殊防禦型', defClass: '極端防禦型', fixedDamage: 1 },
-      nurseshrimp: { role: '治療輔助型', heal: { pct: 0.1, self: true } }, // self：製作人 2026-12-07 指定可以治療自己； // pct【未定案，暫用 10%，可直接調整】
+      nurseshrimp: { role: '治療輔助型', heal: { pct: 0.03, self: false } }, // 製作人 2026-12-09 指定：pct 3%【已定案】（治癒型統一降為 3%）、不能治療自己（self: false；原 2026-12-07 可以治療自己）
       // 第 2 章小兵（企畫書「第二章：海藻森林海域－小兵設計」）
       seahorse:    { role: '普通型' },
       eelguard:    { role: '菁英型' },
@@ -159,12 +159,12 @@
       angler:      { role: '菁英型' },                   // 沿用既有的深海燈籠魚王（原本沒有技能）
       //   guard：每次攻擊完成後 ① 自我治療 最大 HP × healPct（不超過最大 HP）② 所有活著的敵人防禦 +defUp（持續到戰鬥結束或這隻鱟死亡）。
       //   每隻鱟各自記錄自己加給每個敵人的防禦；鱟死亡時只移除牠自己加的部分，而且只移除一次。
-      horseshoe:   { role: '防禦支援型', defClass: '普通防禦型', guard: { healPct: 0.05, defUp: 1 } }, // healPct【未定案，暫用 5%，可直接調整】
+      horseshoe:   { role: '防禦支援型', defClass: '普通防禦型', guard: { healPct: 0.03, defUp: 1 } }, // healPct 3%【已定案】（製作人 2026-12-09：治癒型統一降為 3%；原暫用 5%）；只治療自己（製作人確認不改治療對象）
       // 第 4 章小怪（企畫書「第四章：深海水母海域－五種螢光水母敵人」）
       //   lure（範圍攻擊吸引）：場上有藍色水母時，海星的全體攻擊整次改由「目前 HP 最高」的藍色水母承受，其他敵人不受傷；
       //   每次海星攻擊命中時重新判定；藍色水母全倒後恢復全體攻擊。只影響海星，海豚大合體不受影響。
       bluejelly:   { role: '重裝防禦型', defClass: '重裝防禦型', lure: true },
-      pinkjelly:   { role: '治療型', heal: { pct: 0.1, self: false } }, // 治療比例 pct【未定案，暫用 10%，可直接調整】；沿用護士清潔蝦的治療流程
+      pinkjelly:   { role: '治療型', heal: { pct: 0.03, self: false } }, // 治療比例 pct 3%【已定案】（製作人 2026-12-09：治癒型統一降為 3%；原暫用 10%）；沿用護士清潔蝦的治療流程
       greenjelly:  { role: '毒液侵襲型', pierce: true },                 // 攻擊無視玩家防禦（閃避照常判定）；單次傷害，沒有中毒或持續傷害
       orangejelly: { role: '敏捷型', hits: 2 },                         // 每次輪到攻擊時連續攻擊 2 次，每次各自判定閃避、防禦與傷害
       purplejelly: { role: '全能型' },                                  // 沒有特殊技能：生命值特別高
@@ -5004,7 +5004,7 @@
   // 第 1 章特殊小兵：第一次進入有牠的關卡時說明一次（普通型的俠盜蝴蝶魚不說明）
   TUTORIALS.m_armorclam   = { name: '盔甲巨蛤蜊', icon: () => ({ monster: 'armorclam' }), text: '穿著厚重盔甲，<b>防禦力極高</b>，一般攻擊幾乎打不痛。<br><small>用<b>螃蟹</b>的無視防禦攻擊，或先用水母削弱防禦！</small>' };
   TUTORIALS.m_gemurchin   = { name: '紫鑽海膽', icon: () => ({ monster: 'gemurchin' }), text: '水晶尖刺超堅硬，<b>每次攻擊只會受到 1 點傷害</b>。<br><small>海星的每一段攻擊都算一次，多消海星！海豚大合體不受限制。</small>' };
-  TUTORIALS.m_nurseshrimp = { name: '護士清潔蝦', icon: () => ({ monster: 'nurseshrimp' }), text: '不會攻擊，但每隔 2 步會<b>治療</b>受傷最重的夥伴（包括自己）。<br><small>點牠指定為目標，優先打倒牠！</small>' };
+  TUTORIALS.m_nurseshrimp = { name: '護士清潔蝦', icon: () => ({ monster: 'nurseshrimp' }), text: '不會攻擊，但每隔 2 步會<b>治療</b>受傷最重的夥伴（不會治療自己）。<br><small>點牠指定為目標，優先打倒牠！</small>' };
   TUTORIALS.m_eelguard    = { name: '海鰻守衛', icon: () => ({ monster: 'eelguard' }), text: '<b>菁英</b>守衛，攻擊、防禦、血量都比海馬騎士高。<br><small>先用水母削弱防禦，或用螃蟹硬打！</small>' };
   TUTORIALS.m_gobysniper  = { name: '蝦虎魚狙擊手', icon: () => ({ monster: 'gobysniper' }), text: '血量很少，但<b>攻擊力很高</b>。<br><small>點牠指定為目標，優先打倒牠！</small>' };
   TUTORIALS.m_seaslug     = { name: '海蛞蝓', icon: () => ({ monster: 'seaslug' }), text: '看起來呆呆的，倒數歸零時會<b>水母化</b>：<br>面板上的方塊全部變成水母（道具不受影響），而且你會被<b>硬控 2 回合</b>不能操作！<br><small>倒數變成藍色時要小心，趁早打倒牠！</small>' };
