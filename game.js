@@ -920,6 +920,7 @@
     lastAttacks = [];
     if (debug) $('debugLog').textContent = '';
     const token = battleToken; // 中途回主選單或重開，這一步的後續就不處理
+    totalHpBuffer.hold = true; // 第一百二十六／一百二十七節：玩家攻擊階段開始——敵人總血量條的緩衝層先停在原位，整個攻擊結束才追
     pathPieces.clear();
     pathLog = [];
     let waves;
@@ -952,6 +953,7 @@
     await playDeaths(token); // HP 歸零的怪物：等受擊表現播完 → 死亡音效 → 死亡動畫
     if (token !== battleToken) return;
     if (debug) lastEvents.forEach((ev) => logBattle(ev.battle));
+    releaseHpBuffer(totalHpBuffer); // 第一百二十七節：玩家攻擊全部結算完（含死亡流程）→ 敵人總血量緩衝層才開始追；不等它追完、不鎖棋盤、不變暗
     if (monsters.every((m) => !alive(m))) {
       await waitUntil(token, () => monsters.every((m) => (m.deadT == null && !m.dieQueued) || m.deadT >= 1), deathTotal() + 1.6); // 等死亡動畫（晃動＋漂落）播完
       if (token !== battleToken) return;
@@ -2165,6 +2167,7 @@
     if (!attackers.length) return;
     const token = battleToken;
     lockBoard(); // 1. 鎖定面板並開始變暗
+    playerHpBuffer.hold = true; // 第一百二十六／一百二十七節：敵人攻擊階段開始——玩家血條緩衝層先停在原位，所有敵人攻擊完才追
     let attacked = false;
     for (const i of attackers) {
       if (healerOf(monsters[i])) { // 治療型：這一回合治療（或沒人受傷就跳過），不攻擊、不重置玩家防禦／迴避
@@ -2197,6 +2200,8 @@
       playerEva = 0;
       updateHud();
     }
+    // 第一百二十七節：所有敵人都攻擊完、防禦／迴避重置後 → 玩家血條緩衝層才開始追；不等它追完，面板照原本流程恢復與解鎖
+    releaseHpBuffer(playerHpBuffer);
     // 4. 面板恢復亮度，亮度恢復後才解除鎖定（玩家死亡時直接解除，交給失敗畫面）
     const loot = playerHp > 0 && stunTurns === 0 && lootPending(); // 第一百零九節：接著要收集金幣袋 → 面板維持變暗、不解鎖，交給 lootPhase
     if (playerHp > 0 && stunTurns === 0 && !loot) { // 硬控中：面板維持變暗，不淡出
@@ -3719,7 +3724,9 @@
   // ---------- 血量緩衝層（雙層血條，只影響顯示） ----------
   // shown 一定 ≥ target：受擊時 target 立即下降，shown 停 HP_BUFFER.delay 秒後以 ease-out 追上。
   // 動畫中再受擊：從目前的 shown 接續往新目標下降（不重新等待、不回彈）。target 上升就直接對齊。
-  const HP_BUFFER = { delay: 0.55, dur: 1.3 }; // 使用者要求再放慢【暫定】；上一版 delay 0.4、dur 0.95，最早 0.25／0.6（只影響顯示，實際血量照樣立即扣）
+  // 第一百二十七節：再放慢【暫定】——dur 1.3 → 2.0 秒、緩動由 3 次方改 2 次方（開頭不那麼衝、全程較平均）；delay 0.55 不變。
+  // 歷史：最早 0.25／0.6 → 0.4／0.95 → 0.55／1.3（只影響顯示，實際血量照樣立即扣）
+  const HP_BUFFER = { delay: 0.55, dur: 2.0, ease: 2 };
   const makeBuffer = (v) => ({ shown: v, target: v, from: v, wait: 0, k: 1 });
   function snapBuffer(b, v) { b.shown = b.target = b.from = v; b.wait = 0; b.k = 1; }
   function setBuffer(b, v) {
@@ -3731,22 +3738,29 @@
     b.target = v;                                   // 等待中：只改終點
   }
   function updateBuffer(b, dt) {
-    if (b.k >= 1) return;
+    if (b.hold || b.k >= 1) return; // 第一百二十六節：hold＝攻擊階段還沒結束，緩衝層停在原位（終點照常更新）
     if (b.wait > 0) { b.wait -= dt; if (b.wait > 0) return; dt = -b.wait; b.wait = 0; }
     b.k = Math.min(1, b.k + dt / HP_BUFFER.dur);
-    const e = 1 - Math.pow(1 - b.k, 3); // ease-out
+    const e = 1 - Math.pow(1 - b.k, HP_BUFFER.ease); // ease-out（次方越小越平均）
     b.shown = Math.max(b.target, Math.min(b.shown, b.from + (b.target - b.from) * e)); // 只降不升
     if (b.k >= 1) b.shown = b.target;
   }
   let totalHpBuffer = makeBuffer(1);
+  let playerHpBuffer = makeBuffer(1); // 第一百二十六節：玩家血條的緩衝層（與敵人總血量條同一套參數）
   const monsterHpRatio = () => {
     const tot = monsters.reduce((a, m) => a + m.maxHp, 0);
     return tot ? monsters.reduce((a, m) => a + Math.max(0, m.hp), 0) / tot : 0;
   };
+  const playerHpRatio = () => Math.max(0, playerHp) / CONFIG.player.hp;
   function resetHpBuffers() {
     for (const m of monsters) m.hpBuf = makeBuffer(Math.max(0, m.hp) / m.maxHp);
-    totalHpBuffer = makeBuffer(monsterHpRatio());
+    totalHpBuffer = makeBuffer(monsterHpRatio()); // 新物件：上一場的 hold 與未播完的動畫一併清掉
+    playerHpBuffer = makeBuffer(playerHpRatio());
   }
+  // 第一百二十七節：攻擊階段結束 → 放開緩衝層，之後照 HP_BUFFER 的 delay、dur 自己追上（由 updateHpBars 每格推進）。
+  // 只影響顯示：流程不等它追完，不鎖棋盤、不變暗、不暫停計時（取代第一百二十六節的等待＋鎖盤＋計時暫停）。
+  // 沒有扣血（閃避、完全格擋）時緩衝層本來就靜止，放開也不會動。
+  function releaseHpBuffer(b) { b.hold = false; }
   function updateHpBars(dt) {
     for (const m of monsters) {
       if (!m.hpBuf) m.hpBuf = makeBuffer(Math.max(0, m.hp) / m.maxHp);
@@ -3760,6 +3774,18 @@
     const w1 = (ratio * 100).toFixed(2) + '%', w2 = (totalHpBuffer.shown * 100).toFixed(2) + '%';
     if (bar.style.width !== w1) bar.style.width = w1;
     if (buf && buf.style.width !== w2) buf.style.width = w2;
+    // 第一百二十六節：玩家緩衝層。回血時跟實際血條一樣用 0.35 秒 CSS 過渡一起上升（不會露出一截黃色）；扣血時每幀由這裡計算
+    setBuffer(playerHpBuffer, playerHpRatio());
+    updateBuffer(playerHpBuffer, dt);
+    const pb = $('playerHpBuffer');
+    if (pb) {
+      const w3 = (playerHpBuffer.shown * 100).toFixed(2) + '%';
+      if (pb.style.width !== w3) {
+        const up = parseFloat(pb.style.width || '100') < playerHpBuffer.shown * 100;
+        pb.style.transition = up ? 'width ' + PLAYER_HP_ANIM.up + 's ease' : 'none';
+        pb.style.width = w3;
+      }
+    }
   }
 
   // ---------- 受傷外觀（所有怪物共用）----------
@@ -4500,7 +4526,9 @@
   // ---------- 介面 ----------
   // 效能（第五十八節）：數值沒變就不寫回畫面，避免每次更新都讓瀏覽器重新排版
   const setText = (id, v) => { const e = $(id), s = String(v); if (e.textContent !== s) e.textContent = s; };
-  const PLAYER_HP_ANIM = { down: 0.9, up: 0.35, ease: 'cubic-bezier(0.3, 0.6, 0.4, 1)' }; // 第一百零六節【暫定】：扣血 0.35 → 0.9 秒（CSS transition，動畫中再受傷會從目前寬度平順接續）
+  // 第一百零六節【暫定】：扣血 0.35 → 0.9 秒（CSS transition）。
+  // 第一百二十六節：改成雙層血條——實際血量（綠）扣血時立即到位（down: 0），慢慢下降改由緩衝層（playerHpBuffer）在敵人攻擊全部結束後呈現；回血仍 0.35 秒
+  const PLAYER_HP_ANIM = { down: 0, up: 0.35, ease: 'cubic-bezier(0.3, 0.6, 0.4, 1)' };
   let lastPlayerPct = null;
   const setWidth = (id, pct) => { const e = $(id), s = pct.toFixed(2) + '%'; if (e.style.width !== s) e.style.width = s; };
   function updateHud() {
@@ -5684,7 +5712,8 @@
     setMonster(i, o = {}) { Object.assign(monsters[i], o); updateHud(); },
     // 雙層血條目前的比例（測試用）：total 為總血條，monsters 為每隻怪物頭上的小血條
     hpBars: () => ({
-      total: { hp: monsterHpRatio(), buffer: totalHpBuffer.shown },
+      total: { hp: monsterHpRatio(), buffer: totalHpBuffer.shown, hold: !!totalHpBuffer.hold },
+      player: { hp: playerHpRatio(), buffer: playerHpBuffer.shown, hold: !!playerHpBuffer.hold }, // 第一百二十六節
       monsters: monsters.map((m) => ({ hp: Math.max(0, m.hp) / m.maxHp, buffer: m.hpBuf ? m.hpBuf.shown : null })),
     }),
     // 換掉亂數（測試迴避、金幣用），不給參數就恢復 Math.random
