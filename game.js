@@ -7,6 +7,9 @@
   // ======================= 戰鬥設定 =======================
   // 所有可以調整的數值都集中在這裡。標【暫定】的是使用者還沒指定、先由我們決定的值（見 DESIGN.md）。
   const CONFIG = {
+    // 第一百二十八節：所有關卡、所有怪物（一般、菁英、頭目）的最大 HP ＝ 關卡表寫的 hp × monsterHpScale，四捨五入成整數（最低 1）。
+    // 關卡表裡的 hp 保留原始值（修改前），實際血量在建立 LEVELS 時統一換算；攻擊、防禦、間隔、能力不受影響。製作人指定 3/4。
+    monsterHpScale: 0.75,
     player: { hp: 100, guardHeal: 2 },           // 玩家血量【暫定】；guardHeal：每一擊成功閃避或格擋時恢復的 HP（DESIGN.md 第四十六節，製作人指定初始值 2）
     comboStep: 0.25,                             // 連鎖倍率：第 n 波傷害 ×(1 + 0.25 × (n − 1))【暫定】
     // 爆擊（使用者指定）：每次生物攻擊（一顆攻擊光點）各自判定一次；爆擊時「Combo 加成後的攻擊力」× mult，再照原本規則扣怪物防禦。
@@ -250,19 +253,18 @@
     // 每關的 stars = [三星秒數, 二星秒數]【暫定，實機測試後可能整體放寬】；firstClear = 首次通關金幣【已定案】（重玩獎勵見 CONFIG.reward）。
     // 數值企劃 v1.0（2026-12-07）：49 關的怪物數值、星數門檻、首通獎勵都換成 BALANCE-v1.md 的方案；各關行尾的「原 …」註解是更早的歷史數值。
     // 關卡表【暫定】。monsters 由左到右排列，單體攻擊打最左邊還活著的那隻
-    // hp 血量、def 防禦、atk 攻擊力、every 每幾步攻擊一次
-    // req：解鎖本章需要的總星數【暫定】（第 1～7 章各擴充成 7 關、各多 12 顆星，之後章節的門檻跟著提高）；allowedItems：本章可以合成的道具（其他形狀改給已開放中最好的道具）
+    // hp 血量（原始值；實際最大 HP ＝ hp × CONFIG.monsterHpScale，第一百二十八節）、def 防禦、atk 攻擊力、every 每幾步攻擊一次
+    // req：解鎖本章需要的總星數【暫定】（第 1～7 章各擴充成 7 關、各多 12 顆星，之後章節的門檻跟著提高）（第一百二十八節起道具不再依章節限制，allowedItems 已移除）
     // 難度設計：第 1 章 Lv.1 就能過；第 2 章建議先升級 2～3 次（電光鰻攻擊頻繁、海膽防禦高，要靠螃蟹／水母）；
     //           第 3 章建議主力生物升到 Lv.3 左右，頭目燈籠魚王血多攻高。
     //           第 4～6 章【暫定】沿用現有怪物、數值逐章提高，可合成彩虹寶石；每章第 3 關是頭目關（boss: true）。
-    // 新增章節：在陣列最後加一個 { name, title, req, allowedItems, levels: [...] } 即可，關卡 id 用「章-關」。
-    // 海豚不在 allowedItems 裡：它由「兩個道具互換」產生，所有章節都可以。
+    // 新增章節：在陣列最後加一個 { name, title, req, levels: [...] } 即可，關卡 id 用「章-關」。
     // 2026-12-07 每關至少 5 分鐘方案（DESIGN.md 第四十一節、BALANCE-v3-保底與HP.md 第 7 節）：
     //   血量 P2（一般玩家每關約 6.5 分鐘）【已定案】，各關倍率 ×2.7～×13、依定位分配（一般 1.0、菁英 1.1、防禦型 0.9、輔助型 0.85、頭目 1.0）【暫定】。
     //   攻擊力【暫定】：防禦型固定 3；頭目 ×0.7；海蛇、綠水母、紫水母 ×0.35；其他 ×0.5（四捨五入）。防禦、間隔、能力不變。
     //   星數門檻【暫定】：第 1 章 450／700 秒，第 2～7 章 390／625 秒。
     chapters: [
-      { name: '第 1 章', title: '珊瑚礁海域', req: 0, allowedItems: ['lineH', 'lineV'], levels: [
+      { name: '第 1 章', title: '珊瑚礁海域', req: 0, levels: [
         { id: '1-1', stars: [450, 700], firstClear: 70,
           monsters: [{ type: 'puffer', hp: 3160, def: 1, atk: 5, every: 3 }] },
         { id: '1-2', stars: [450, 700], firstClear: 80,
@@ -284,7 +286,7 @@
         { id: '1-7', boss: true, stars: [450, 700], firstClear: 130, // 頭目：珊瑚礁鯊魚隊長（原 1-3；數值沿用原本的鐵殼寄居蟹）
           monsters: [{ type: 'sharkcaptain', hp: 1980, def: 6, atk: 13, every: 4 }] }, // 【暫定・頭目強化】原 600/6/14/4
       ] },
-      { name: '第 2 章', title: '海藻森林海域', req: 13, allowedItems: ['lineH', 'lineV', 'bomb'], levels: [
+      { name: '第 2 章', title: '海藻森林海域', req: 13, levels: [
         // 章節敵人過渡（DESIGN.md 二十）：2-1 前段舊敵人 → 2-2 舊＋新混合 → 2-3～2-6 本章新敵人。只寫 type 的沿用 CONFIG.enemies 原始數值
         // （原 2-1：電光鰻 650/2/8/2；原 2-2：鐵刺海膽 450/8/7/4＋刺刺河豚 350/2/8/3）
         { id: '2-1', stars: [390, 625], firstClear: 120, // 前段：第 1 章敵人
@@ -310,7 +312,7 @@
           monsters: [{ type: 'kelpeel', hp: 2380, def: 8, atk: 11, every: 4 },
                      { type: 'urchin', hp: 860, def: 7, atk: 3, every: 4 }] },
       ] },
-      { name: '第 3 章', title: '沉船遺跡', req: 26, allowedItems: ['lineH', 'lineV', 'bomb', 'laser'], levels: [
+      { name: '第 3 章', title: '沉船遺跡', req: 26, levels: [
         // 章節敵人過渡（DESIGN.md 二十）：3-1 前段舊敵人 → 3-2 舊＋新混合 → 3-3～3-6 本章新敵人。只寫 type 的沿用 CONFIG.enemies 原始數值
         // （原 3-1：鐵刺海膽 700/10/10/4＋電光鰻 550/4/8/2；原 3-2：鐵殼寄居蟹 550/7/9/3＋電光鰻 400/4/6/3＋刺刺河豚 350/3/7/3）
         { id: '3-1', stars: [390, 625], firstClear: 160, // 前段：第 2 章敵人
@@ -336,7 +338,7 @@
         { id: '3-7', boss: true, rescue: 'xiaoq', stars: [390, 625], firstClear: 275, // 原 3-3。救援小Ｑ；頭目：沉船守衛蟹
           monsters: [{ type: 'wreckcrab', hp: 4170, def: 10, atk: 18, every: 4 }] }, // 【暫定・頭目強化】原 1400/5/14/3
       ] },
-      { name: '第 4 章', title: '深海水母海域', req: 39, needRescue: 'xiaoq', allowedItems: ['lineH', 'lineV', 'bomb', 'laser', 'rainbow'], levels: [
+      { name: '第 4 章', title: '深海水母海域', req: 39, needRescue: 'xiaoq', levels: [
         // 第 4 章擴充成 7 關（章節敵人過渡，DESIGN.md 二十）：4-1 舊 → 4-2 混合 → 4-3～4-6 螢光水母 → 4-7 頭目。只寫 type 的沿用 CONFIG.enemies 原始數值
         // （原 4-1：鐵殼寄居蟹 800/8/12/3＋刺刺河豚 500/4/10/3；原 4-2：電光鰻 650/5/9/2＋鐵刺海膽 850/11/11/4）。新關卡的星數門檻、金幣【暫定】
         { id: '4-1', stars: [390, 625], firstClear: 205, // 前段：第 3 章敵人
@@ -362,7 +364,7 @@
         { id: '4-7', boss: true, stars: [390, 625], firstClear: 335, // 原 4-3。頭目：深海巨型水母（數值沿用原本）
           monsters: [{ type: 'megajelly', hp: 4930, def: 13, atk: 20, every: 4 }] }, // 【暫定・頭目強化】原 1900/7/16/3
       ] },
-      { name: '第 5 章', title: '極地冰海', req: 52, allowedItems: ['lineH', 'lineV', 'bomb', 'laser', 'rainbow'], levels: [
+      { name: '第 5 章', title: '極地冰海', req: 52, levels: [
         // 第 5 章擴充成 7 關（章節敵人過渡，DESIGN.md 二十）：5-1 舊 → 5-2 混合 → 5-3～5-6 極地動物 → 5-7 頭目。只寫 type 的沿用 CONFIG.enemies 原始數值
         // （原 5-1：鐵刺海膽 1000/12/12/4＋鐵殼寄居蟹 900/9/13/3；原 5-2：電光鰻 750/6/10/2 ×2＋刺刺河豚 600/5/11/3）。新關卡的星數門檻、金幣【暫定】
         { id: '5-1', stars: [390, 625], firstClear: 250, // 前段：第 4 章水母
@@ -387,7 +389,7 @@
         { id: '5-7', boss: true, stars: [390, 625], firstClear: 400, // 原 5-3。頭目：冰海巨型海豹（數值沿用原本）
           monsters: [{ type: 'iceseal', hp: 5450, def: 16, atk: 22, every: 4 }] }, // 【暫定・頭目強化】原 2500/9/18/3
       ] },
-      { name: '第 6 章', title: '鯊魚軍事要塞', req: 65, allowedItems: ['lineH', 'lineV', 'bomb', 'laser', 'rainbow'], levels: [
+      { name: '第 6 章', title: '鯊魚軍事要塞', req: 65, levels: [
         // 第 6 章擴充成 7 關（章節敵人過渡，DESIGN.md 二十）：6-1 舊 → 6-2 混合 → 6-3～6-6 鯊魚軍團 → 6-7 頭目（救援火箭）。只寫 type 的沿用 CONFIG.enemies 原始數值
         // （原 6-1：鐵殼寄居蟹 1100/10/15/3＋鐵刺海膽 1100/13/13/4；原 6-2：電光鰻 900/7/12/2＋鐵刺海膽 1000/13/14/4＋刺刺河豚 750/6/12/3）。新關卡的星數門檻、金幣【暫定】
         { id: '6-1', stars: [390, 625], firstClear: 290, // 前段：第 5 章敵人
@@ -412,7 +414,7 @@
           monsters: [{ type: 'sharkgeneral', hp: 5890, def: 19, atk: 25, every: 4 }] }, // 【暫定・頭目強化】原 3200/11/20/3
       ] },
       // 第 7 章：鯊魚王篇。解鎖星數、怪物與數值都是【暫定】。needRescue：要先救出火箭才開放（企畫書：救出火箭後直接進入鯊魚王篇）
-      { name: '第 7 章', title: '鯊魚王的深海城堡', req: 78, needRescue: 'rocket', allowedItems: ['lineH', 'lineV', 'bomb', 'laser', 'rainbow'], levels: [
+      { name: '第 7 章', title: '鯊魚王的深海城堡', req: 78, needRescue: 'rocket', levels: [
         // 第 7 章擴充成 7 關【關卡數量與組合都是暫定，企畫書保留彈性】：
         //   前期 7-1、7-2 鯊魚精銳 → 中期 7-3～7-5 歷代魔王逐一回歸、與鯊魚混合 → 7-6 歷代魔王聯合守衛戰（四隻同場）→ 7-7 鯊魚王
         // （原 7-1：鐵殼寄居蟹 1300/11/16/3＋電光鰻 1000/8/13/2；原 7-2：鐵刺海膽 1200/14/15/4＋電光鰻 1000/8/13/2＋刺刺河豚 850/7/13/3）
@@ -452,6 +454,7 @@
   };
   const withBase = (l, ci) => l.monsters.map(d => {
     const m = { ...(CONFIG.enemies[d.type] || {}), ...d };
+    if (typeof m.hp === 'number') { m.baseHp = m.hp; m.hp = Math.max(1, Math.round(m.hp * CONFIG.monsterHpScale)); } // 第一百二十八節：最大 HP × 3/4（baseHp 保留原始值，除錯用）
     if ([m.hp, m.atk, m.every, m.def].some(v => typeof v !== 'number')) console.warn('關卡 ' + l.id + ' 的怪物 ' + d.type + ' 缺少數值，請在 CONFIG.enemies 或關卡中補上');
     else { m.baseDef = m.def; if (!(CONFIG.minions[m.type] || {}).fixedDamage) m.def = raiseDef(m.def, ci); } // 固定傷害的紫鑽海膽防禦維持 0（使用者指定）
     return m;
@@ -867,18 +870,6 @@
     return out.filter(([i, j]) => inBounds(i, j));
   }
 
-  // 依本章 allowedItems 決定實際產生的道具
-  function allowedItem(g) {
-    const allowed = CONFIG.chapters[LEVELS[levelIndex].chapterIndex].allowedItems;
-    if (!g.origItem || !allowed || allowed.includes(g.origItem)) return g.origItem;
-    // 有一條長度 ≥ 4 的線 → 給該方向的 4 連道具（5 連、6 連、帶 4 連邊的 L／T）
-    const long = g.lines.filter((l) => l.len >= 4).sort((a, b) => b.len - a.len)[0];
-    if (long) {
-      const k = long.dir === 'v' ? 'lineV' : 'lineH';
-      if (allowed.includes(k)) return k;
-    }
-    return null; // 只是普通消除
-  }
 
   function locate(p) {
     for (let r = 0; r < ROWS; r++)
@@ -920,7 +911,7 @@
     lastAttacks = [];
     if (debug) $('debugLog').textContent = '';
     const token = battleToken; // 中途回主選單或重開，這一步的後續就不處理
-    totalHpBuffer.hold = true; // 第一百二十六／一百二十七節：玩家攻擊階段開始——敵人總血量條的緩衝層先停在原位，整個攻擊結束才追
+    holdHpBuffers(); // 第一百二十九節：一輪攻防開始——玩家與怪物總血條的緩衝層停在原位，整輪結束才一起結算
     pathPieces.clear();
     pathLog = [];
     let waves;
@@ -953,12 +944,12 @@
     await playDeaths(token); // HP 歸零的怪物：等受擊表現播完 → 死亡音效 → 死亡動畫
     if (token !== battleToken) return;
     if (debug) lastEvents.forEach((ev) => logBattle(ev.battle));
-    releaseHpBuffer(totalHpBuffer); // 第一百二十七節：玩家攻擊全部結算完（含死亡流程）→ 敵人總血量緩衝層才開始追；不等它追完、不鎖棋盤、不變暗
     if (monsters.every((m) => !alive(m))) {
       await waitUntil(token, () => monsters.every((m) => (m.deadT == null && !m.dieQueued) || m.deadT >= 1), deathTotal() + 1.6); // 等死亡動畫（晃動＋漂落）播完
       if (token !== battleToken) return;
       await lootPhase(token, true); // 第一百零九節：過關前也進入收集階段（點擊或 5 秒自動），全部入帳才結算
       if (token !== battleToken) return;
+      releaseHpBuffers(); // 第一百三十三節：過關——金幣袋全部入帳後血條才放開（直接追上，不停頓、不播結算音，勝利流程時機不變）
       if (rescueState === 'running') {
         await rescueSuccess(); // 救援成功演出：籠子打開 → 對話
         if (token !== battleToken) return;
@@ -972,7 +963,7 @@
     } else {
       await showPendingTutorials(); // 這一步第一次出現的生物／道具：說明框（暫停計時，按勾勾繼續）
       if (token !== battleToken) return;
-      await monsterTurn();
+      const monsterPhase = await monsterTurn(); // 第一百三十四節：這一步有沒有怪物攻擊階段
       if (token !== battleToken) return;
       if (playerHp > 0 && stunTurns > 0) {
         await stunRounds(token);
@@ -980,8 +971,20 @@
       }
       if (playerHp <= 0) lose();
       else {
-        await lootPhase(token); // 第一百零九節：攻擊與怪物回合都結束 → 戰利品收集階段（全部入帳才恢復三消）
+        // 第一百三十三節：順序＝攻防全部結束 → 金幣袋收集（全部入帳）→ 停頓 → 兩條血條同步結算 → 恢復亮度、解鎖
+        // 第一百三十四節：只有「這一步有怪物攻擊階段」才結算。怪物沒出手的步數不停頓、不結算，兩條緩衝層繼續停住，
+        // 把玩家回合（連續好幾步）的扣血累積到下一次怪物攻擊階段後一起結算。
+        const settle = monsterPhase === true && needSettle();
+        await lootPhase(token, settle); // 第一百零九節：戰利品收集階段（全部入帳才往下）；後面還要結算 → 收完不解鎖
         if (token !== battleToken) return;
+        if (settle) {
+          await settleHpBars(token, true); // 停頓 HP_BUFFER.pause 秒 → 結算動畫＋音效（busy／boardLocked 一直維持，棋盤不能操作）
+          if (token !== battleToken) return;
+          boardDimTarget = 0;
+          await sleep(animDur('fadeOut') * 1000); // 面板恢復亮度後才解鎖
+          if (token !== battleToken) return;
+          unlockBoard();
+        } // 不結算：緩衝層維持停住（下一步開頭 holdHpBuffers 會再確認一次）
       }
     }
     saveGame(); // 怪物掉的金幣也存起來
@@ -1060,9 +1063,7 @@
 
       // 1. 決定每組產生的道具：玩家換過去的格子 > 交點 > 最長線的中間 > 組內其他格
       for (const g of groups) {
-        // 本章沒開放的道具改給已開放中最好的（DESIGN.md 第八節）
-        g.origItem = g.item;
-        g.item = allowedItem(g);
+        // 第一百二十八節：道具不再依章節限制，所有章節都照消除形狀產生（4 連、L 形炸彈、T 形雷射、5 連彩虹；DESIGN.md 第八節）
         if (!g.item) continue;
         const cands = [];
         for (const k of swapKeys) if (g.cells.has(k)) cands.push(g.cells.get(k));
@@ -2164,10 +2165,10 @@
     });
     lastAttacks = [];
     lastHeals = [];
-    if (!attackers.length) return;
+    if (!attackers.length) return false; // 第一百三十四節：回傳 false＝這一步沒有怪物出手
     const token = battleToken;
     lockBoard(); // 1. 鎖定面板並開始變暗
-    playerHpBuffer.hold = true; // 第一百二十六／一百二十七節：敵人攻擊階段開始——玩家血條緩衝層先停在原位，所有敵人攻擊完才追
+    holdHpBuffers(); // 第一百二十九節：保險（硬控回合、測試直接呼叫時也成立）
     let attacked = false;
     for (const i of attackers) {
       if (healerOf(monsters[i])) { // 治療型：這一回合治療（或沒人受傷就跳過），不攻擊、不重置玩家防禦／迴避
@@ -2200,16 +2201,18 @@
       playerEva = 0;
       updateHud();
     }
-    // 第一百二十七節：所有敵人都攻擊完、防禦／迴避重置後 → 玩家血條緩衝層才開始追；不等它追完，面板照原本流程恢復與解鎖
-    releaseHpBuffer(playerHpBuffer);
+    // 第一百三十三節：血條不在這裡結算，改由 trySwap 在硬控回合、金幣袋收集都結束後統一結算。玩家倒下：直接放開讓它自己追（失敗流程照原本立即進行）
+    if (playerHp <= 0) releaseHpBuffers();
     // 4. 面板恢復亮度，亮度恢復後才解除鎖定（玩家死亡時直接解除，交給失敗畫面）
-    const loot = playerHp > 0 && stunTurns === 0 && lootPending(); // 第一百零九節：接著要收集金幣袋 → 面板維持變暗、不解鎖，交給 lootPhase
+    // 第一百零九節：接著要收集金幣袋 → 面板維持變暗、不解鎖，交給 lootPhase；第一百三十三節：還要結算血條 → 同樣維持，交給 trySwap
+    const loot = playerHp > 0 && stunTurns === 0 && (lootPending() || needSettle());
     if (playerHp > 0 && stunTurns === 0 && !loot) { // 硬控中：面板維持變暗，不淡出
       boardDimTarget = 0;
       await sleep(animDur('fadeOut') * 1000);
       if (token !== battleToken) return;
     }
     if (!loot) unlockBoard(playerHp <= 0);
+    return true; // 第一百三十四節：這一步有怪物攻擊階段
   }
 
   function lockBoard() {
@@ -2370,7 +2373,7 @@
       if (token !== battleToken) return;
       if (playerHp <= 0) return;
     }
-    unlockBoard();
+    if (!lootPending() && !needSettle()) unlockBoard(); // 第一百三十三節：後面還要收金幣袋或結算血條 → 維持鎖定與變暗
   }
   const bossSkill = (m) => CONFIG.bossSkills[m.type] || null;
   const skillNext = (m) => { const sk = bossSkill(m); return !!sk && (m.attackNo + 1) % sk.every === 0; }; // 下一次攻擊是不是招式
@@ -2778,8 +2781,6 @@
     if (save.unlockAll || lv.indexInChapter === 0) return true;
     return !!save.best[LEVELS[i - 1].id];
   }
-  const ITEM_SHORT = { lineH: '4連', lineV: null, bomb: 'L形', laser: 'T形', rainbow: '5連', dolphin: null };
-  const shapesText = (ch) => ch.allowedItems.map((k) => ITEM_SHORT[k]).filter(Boolean).join('・');
 
   function showScreen(name) {
     if (name !== 'menu' && document.body.classList.contains('screen-menu')) menuPosSave(); // 離開主選單：記下瀏覽位置（第六十五節）
@@ -3324,10 +3325,9 @@
       box.className = 'chapter' + (open ? '' : ' locked');
       box.dataset.ch = ci + 1; // 章節區塊的專屬背景（style.css .chapter[data-ch]::before）
       if (chapterObserver) chapterObserver.observe(box);
-      box.innerHTML = `<div class="chapter-title"></div><div class="chapter-req"></div><div class="chapter-shapes"></div><div class="chapter-levels"></div>`;
+      box.innerHTML = `<div class="chapter-title"></div><div class="chapter-req"></div><div class="chapter-levels"></div>`;
       box.querySelector('.chapter-title').textContent = `${ch.name}　${ch.title || ''}`;
       box.querySelector('.chapter-req').textContent = open ? (ch.req ? `已解鎖（${chapterReqText(ch)}）` : '') : `${chapterReqText(ch)} 解鎖（目前 ${totalStars()} ★）`;
-      box.querySelector('.chapter-shapes').textContent = `可合成：${shapesText(ch)}`;
       const row = box.querySelector('.chapter-levels');
       LEVELS.forEach((lv, i) => {
         if (lv.chapterIndex !== ci) return;
@@ -3722,24 +3722,22 @@
   }
 
   // ---------- 血量緩衝層（雙層血條，只影響顯示） ----------
-  // shown 一定 ≥ target：受擊時 target 立即下降，shown 停 HP_BUFFER.delay 秒後以 ease-out 追上。
-  // 動畫中再受擊：從目前的 shown 接續往新目標下降（不重新等待、不回彈）。target 上升就直接對齊。
-  // 第一百二十七節：再放慢【暫定】——dur 1.3 → 2.0 秒、緩動由 3 次方改 2 次方（開頭不那麼衝、全程較平均）；delay 0.55 不變。
-  // 歷史：最早 0.25／0.6 → 0.4／0.95 → 0.55／1.3（只影響顯示，實際血量照樣立即扣）
-  const HP_BUFFER = { delay: 0.55, dur: 2.0, ease: 2 };
-  const makeBuffer = (v) => ({ shown: v, target: v, from: v, wait: 0, k: 1 });
-  function snapBuffer(b, v) { b.shown = b.target = b.from = v; b.wait = 0; b.k = 1; }
+  // 第一百三十四節：玩家回合（從上次怪物攻擊後到下次怪物攻擊前的所有步數）＋怪物攻擊階段期間，兩條緩衝層都停在原位（hold），實際血量照常立即更新；
+  // 怪物攻擊階段（含硬控回合）結束、金幣袋全部入帳、停頓 pause 秒後，settleHpBars() 讓玩家血條與怪物總血條同時開始追（dur 秒、ease-out），
+  // 期間面板變暗、棋盤鎖定，兩條都追完才往下走；不播任何結算音效。回血超過緩衝層時直接對齊；回血但仍低於緩衝層只改終點。
+  // 不在一輪攻防中（hold 為 false）時受擊：立即從目前位置開始追（例如測試直接扣血）。
+  // 歷史：delay／dur 0.25／0.6 → 0.4／0.95 → 0.55／1.3 → 0.55／2.0（第一百二十七節）→ 受擊後 3 秒／2.0（第一百二十八節）→ 整輪結算 1.0（第一百二十九節）
+  const HP_BUFFER = { pause: 1.0, dur: 1.0, ease: 2 }; // pause：攻防結束到開始結算的停頓秒數（第一百三十二節）；dur：結算追趕秒數；兩者都是企劃書建議的初始值【暫定，待實機調整】；ease：2 次方 ease-out
+  const makeBuffer = (v) => ({ shown: v, target: v, from: v, k: 1, hold: false });
+  function snapBuffer(b, v) { b.shown = b.target = b.from = v; b.k = 1; }
   function setBuffer(b, v) {
     if (v === b.target) return;
-    if (v > b.shown) { snapBuffer(b, v); return; } // 回血／換關：直接對齊
-    const animating = b.k < 1 && b.wait <= 0;
-    if (b.k >= 1) b.wait = HP_BUFFER.delay;        // 靜止中第一次受擊：先停一下
-    if (animating || b.k >= 1) { b.from = b.shown; b.k = 0; } // 動畫中：從目前位置重新起算
-    b.target = v;                                   // 等待中：只改終點
+    if (v >= b.shown) { snapBuffer(b, v); return; } // 回血超過緩衝層／換關：直接對齊
+    if (v > b.target || b.hold) { b.target = v; return; } // 回血但仍低於緩衝層，或一輪攻防還沒結束：只改終點
+    b.from = b.shown; b.k = 0; b.target = v;         // 不在攻防中受擊：從目前位置開始追
   }
   function updateBuffer(b, dt) {
-    if (b.hold || b.k >= 1) return; // 第一百二十六節：hold＝攻擊階段還沒結束，緩衝層停在原位（終點照常更新）
-    if (b.wait > 0) { b.wait -= dt; if (b.wait > 0) return; dt = -b.wait; b.wait = 0; }
+    if (b.hold || b.k >= 1) return;
     b.k = Math.min(1, b.k + dt / HP_BUFFER.dur);
     const e = 1 - Math.pow(1 - b.k, HP_BUFFER.ease); // ease-out（次方越小越平均）
     b.shown = Math.max(b.target, Math.min(b.shown, b.from + (b.target - b.from) * e)); // 只降不升
@@ -3754,13 +3752,45 @@
   const playerHpRatio = () => Math.max(0, playerHp) / CONFIG.player.hp;
   function resetHpBuffers() {
     for (const m of monsters) m.hpBuf = makeBuffer(Math.max(0, m.hp) / m.maxHp);
-    totalHpBuffer = makeBuffer(monsterHpRatio()); // 新物件：上一場的 hold 與未播完的動畫一併清掉
+    totalHpBuffer = makeBuffer(monsterHpRatio()); // 新物件：上一場未播完的停住與動畫一併清掉
     playerHpBuffer = makeBuffer(playerHpRatio());
   }
-  // 第一百二十七節：攻擊階段結束 → 放開緩衝層，之後照 HP_BUFFER 的 delay、dur 自己追上（由 updateHpBars 每格推進）。
-  // 只影響顯示：流程不等它追完，不鎖棋盤、不變暗、不暫停計時（取代第一百二十六節的等待＋鎖盤＋計時暫停）。
-  // 沒有扣血（閃避、完全格擋）時緩衝層本來就靜止，放開也不會動。
-  function releaseHpBuffer(b) { b.hold = false; }
+  // 第一百二十九節：一輪攻防的結算
+  function holdHpBuffers() { totalHpBuffer.hold = playerHpBuffer.hold = true; }
+  // 第一百三十三節：有沒有實際扣血、等著結算（緩衝層高於實際 HP）
+  const needSettle = () => [totalHpBuffer, playerHpBuffer].some((b) => b.shown > b.target + 1e-9);
+  function releaseHpBuffers() { // 放開兩條：有落差的從目前位置開始追（不等、不播音效）
+    for (const b of [totalHpBuffer, playerHpBuffer]) {
+      b.hold = false;
+      if (b.shown > b.target + 1e-9) { b.from = b.shown; b.k = 0; } else snapBuffer(b, b.target); // 兩條從目前位置同時起算
+    }
+  }
+  // 兩條同時開始追；dim：結算期間面板變暗（呼叫端負責鎖盤：玩家攻擊中靠 busy、怪物回合靠 boardLocked）。
+  // 兩條都沒有扣血 → 不變暗、不播音效、不等待，回傳 false。
+  // 等待：看緩衝層本身有沒有在動；暫停時不前進；畫面完全停住（分頁在背景）累積 1.5 秒才放行，避免流程卡死。
+  async function settleHpBars(token, dim) {
+    const bs = [totalHpBuffer, playerHpBuffer];
+    if (bs.every((b) => b.k >= 1 && b.shown <= b.target + 1e-9)) { releaseHpBuffers(); return false; } // 沒有扣血：不停頓、不結算
+    if (dim) boardDimTarget = 1;
+    // 第一百三十二節：結算前停頓 HP_BUFFER.pause 秒——緩衝層仍停住、不播音效，面板維持變暗、棋盤維持鎖定；遊戲暫停時不計時
+    for (let w = 0, last = performance.now(); w < HP_BUFFER.pause * 1000;) {
+      await sleep(16);
+      if (token !== battleToken) return false;
+      const now = performance.now();
+      if (!paused) w += Math.min(250, now - last);
+      last = now;
+    }
+    releaseHpBuffers(); // 兩條同時開始追（第一百三十四節：不播任何結算音效）
+    let sig = '', stall = 0, last = performance.now();
+    while (token === battleToken && bs.some((b) => !b.hold && b.k < 1)) {
+      await sleep(16);
+      const now = performance.now(), s = bs.map((b) => b.k).join('|');
+      if (s !== sig) { sig = s; stall = 0; } else if (!paused) stall += Math.min(250, now - last);
+      last = now;
+      if (stall > 1500) break;
+    }
+    return true;
+  }
   function updateHpBars(dt) {
     for (const m of monsters) {
       if (!m.hpBuf) m.hpBuf = makeBuffer(Math.max(0, m.hp) / m.maxHp);
@@ -4402,7 +4432,6 @@
         out.push(`  { 方向: "${ln.dir === 'h' ? '橫' : '直'}", ${pos}, 起點: ${ln.start}, 長度: ${ln.len}, 顏色: "${Art.palette[ln.color].name}" }`);
       }
       if (g.cross) out.push(`  交點：${pos(g.cross[0], g.cross[1])}`);
-      if (g.origItem && g.origItem !== g.item) out.push(`  （本章未開放${ITEM_NAME[g.origItem]}，${g.item ? `改給${ITEM_NAME[g.item]}` : '只做普通消除'}）`);
       if (g.spot) out.push(`  ★ 產生道具：${ITEM_NAME[g.item]}（${g.item}）於 ${pos(g.spot[0], g.spot[1])}`);
     });
     fired.forEach((f, i) => {
@@ -4527,7 +4556,7 @@
   // 效能（第五十八節）：數值沒變就不寫回畫面，避免每次更新都讓瀏覽器重新排版
   const setText = (id, v) => { const e = $(id), s = String(v); if (e.textContent !== s) e.textContent = s; };
   // 第一百零六節【暫定】：扣血 0.35 → 0.9 秒（CSS transition）。
-  // 第一百二十六節：改成雙層血條——實際血量（綠）扣血時立即到位（down: 0），慢慢下降改由緩衝層（playerHpBuffer）在敵人攻擊全部結束後呈現；回血仍 0.35 秒
+  // 第一百二十六節：改成雙層血條——實際血量（綠）扣血時立即到位（down: 0），慢慢下降改由緩衝層（playerHpBuffer）呈現（第一百三十四節起：怪物攻擊階段結束、金幣袋入帳、停頓後與怪物總血條一起結算）；回血仍 0.35 秒
   const PLAYER_HP_ANIM = { down: 0, up: 0.35, ease: 'cubic-bezier(0.3, 0.6, 0.4, 1)' };
   let lastPlayerPct = null;
   const setWidth = (id, pct) => { const e = $(id), s = pct.toFixed(2) + '%'; if (e.style.width !== s) e.style.width = s; };
@@ -5712,8 +5741,8 @@
     setMonster(i, o = {}) { Object.assign(monsters[i], o); updateHud(); },
     // 雙層血條目前的比例（測試用）：total 為總血條，monsters 為每隻怪物頭上的小血條
     hpBars: () => ({
-      total: { hp: monsterHpRatio(), buffer: totalHpBuffer.shown, hold: !!totalHpBuffer.hold },
-      player: { hp: playerHpRatio(), buffer: playerHpBuffer.shown, hold: !!playerHpBuffer.hold }, // 第一百二十六節
+      total: { hp: monsterHpRatio(), buffer: totalHpBuffer.shown, hold: totalHpBuffer.hold },
+      player: { hp: playerHpRatio(), buffer: playerHpBuffer.shown, hold: playerHpBuffer.hold }, // 第一百二十九節：hold＝一輪攻防還沒結算
       monsters: monsters.map((m) => ({ hp: Math.max(0, m.hp) / m.maxHp, buffer: m.hpBuf ? m.hpBuf.shown : null })),
     }),
     // 換掉亂數（測試迴避、金幣用），不給參數就恢復 Math.random

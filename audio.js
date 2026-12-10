@@ -227,6 +227,7 @@
     diveBubbles: function (t) { for (var i = 0; i < 6; i++) bubble(t + i * 0.06 + Math.random() * 0.03, 380 + Math.random() * 520, 0.07); }, // 泡泡湧出
     diveArrive: function (t) { noise(t, 0.6, 0.035, 'bandpass', 500, 260, 0.8); mallet(midi(72), t + 0.05, 0.05, 0.6); }, // 新場景浮現：短暫水下環境音
     unlock: function (t) { arp([67, 72, 76, 79, 84, 88], t, 0.08, 0.2, 0.5); noise(t + 0.4, 0.5, 0.06, 'highpass', 6000); }
+    // 第一百三十四節：血條緩衝結算的所有專用音效（起始音、進度音、完成音）已依製作人企劃書移除
   };
 
   // 回傳 true = 有播放；false = 被略過（未啟動、關閉、限流、名稱不存在）
